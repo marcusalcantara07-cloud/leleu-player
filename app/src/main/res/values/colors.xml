@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="leleu_background">#0B1240</color>
+    <color name="leleu_launcher_background">#0E7C47</color>
+    <color name="leleu_cyan">#00E5FF</color>
+    <color name="leleu_music_accent">#5B7CFF</color>
+</resources>

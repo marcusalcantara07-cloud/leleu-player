@@ -1,0 +1,1373 @@
+package com.leleu.player.feature.playback
+
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.palette.graphics.Palette
+import com.leleu.player.R
+import com.leleu.player.core.design.component.CoverImage
+import com.leleu.player.core.design.component.LeleuIconButton
+import com.leleu.player.core.design.component.LeleuLogo
+import com.leleu.player.core.design.component.LocalCoverRepository
+import com.leleu.player.core.design.theme.LeleuTheme
+import com.leleu.player.data.PlayerSettingsPreferences
+import com.leleu.player.data.cover.CoverSize
+import com.leleu.player.data.lyrics.LyricsCache
+import com.leleu.player.domain.lyrics.LyricLine
+import com.leleu.player.domain.model.DurationFormat
+import com.leleu.player.feature.playback.components.AudioVisualizer
+import com.leleu.player.feature.playback.components.QueueSheet
+import com.leleu.player.feature.playback.components.RepeatModeButton
+import com.leleu.player.feature.playback.components.ShuffleModeButton
+import com.leleu.player.feature.playback.components.SpeedSheet
+import com.leleu.player.feature.playback.components.SpinningVinylCover
+import com.leleu.player.feature.playback.components.SynchronizedLyricsPanel
+import com.leleu.player.playback.PlaybackSpeeds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.leleu.player.core.design.component.LeleuIcons
+
+@Composable
+fun PlayerScreen(
+    onBack: () -> Unit,
+    viewModel: PlaybackViewModel,
+    modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
+    onSwipeDismiss: (() -> Unit)? = null
+) {
+    val colors = LeleuTheme.colors
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val playerSettings = remember(context) { PlayerSettingsPreferences.get(context.applicationContext) }
+    val featureSettings by playerSettings.settings.collectAsState(
+        initial = com.leleu.player.data.PlayerFeatureSettings()
+    )
+    val visualizerEnabled = featureSettings.visualizerEnabled
+
+    val eqController = remember(context) { com.leleu.player.domain.equalizer.EqualizerController.get(context) }
+    val eqState by eqController.uiState.collectAsStateWithLifecycle()
+
+    var showQueueSheet by rememberSaveable { mutableStateOf(false) }
+    var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
+    // Retrato inicia com letras fechadas; paisagem abre automaticamente por padrão.
+    var showLyricsPortrait by rememberSaveable { mutableStateOf(false) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+
+    // O deslocamento do swipe é escrito de forma síncrona no pointerInput e lido
+    // apenas no graphicsLayer. Nenhuma recomposição acontece por delta de toque.
+    val swipeDragState = remember { PlayerSwipeDragState() }
+    val swipeFlingThresholdPx = with(density) { 650.dp.toPx() }
+
+    LaunchedEffect(state.currentSongId) {
+        isDragging = false
+        dragValue = 0f
+    }
+
+    // Cache singleton: a rotação não relê nem re-parseia a letra.
+    val lyricsSnapshot by LyricsCache.entries.collectAsStateWithLifecycle()
+    val currentLyrics = LyricsCache.fromSnapshot(
+        snapshot = lyricsSnapshot,
+        songId = state.currentSongId,
+        uri = state.currentTrackUri
+    ) ?: state.lyrics
+
+    val dynamicAccent = rememberDynamicPlayerAccent(
+        songId = state.currentSongId,
+        albumId = state.albumId,
+        isDark = colors.isDark,
+        fallbackColor = colors.background
+    )
+    val playerBg = remember(dynamicAccent, colors.backgroundDeep) {
+        Brush.verticalGradient(
+            0.0f to lerp(colors.backgroundDeep, dynamicAccent, 0.48f),
+            0.45f to dynamicAccent,
+            1.0f to colors.backgroundDeep
+        )
+    }
+
+    val duration = state.durationMs.coerceAtLeast(0L)
+    val maxValue = duration.coerceAtLeast(1L).toFloat()
+    val displayPosition = if (isDragging) {
+        dragValue.coerceIn(0f, maxValue)
+    } else {
+        state.positionMs.coerceIn(0L, maxValue.toLong()).toFloat()
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize()
+    ) {
+        val config = LocalConfiguration.current
+        val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
+        val showLyrics = if (isLandscape) true else showLyricsPortrait
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = swipeDragState.offsetY.floatValue.coerceAtLeast(0f)
+                }
+                .then(
+                    // Swipe-down apenas em retrato
+                    if (!isLandscape && showBackButton) {
+                        Modifier.pointerInput(showQueueSheet) {
+                            if (showQueueSheet) return@pointerInput
+                            var velocityTracker: VelocityTracker? = null
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    velocityTracker = VelocityTracker()
+                                    swipeDragState.isDragging.value = true
+                                },
+                                onDragEnd = {
+                                    val currentY = swipeDragState.offsetY.floatValue.coerceAtLeast(0f)
+                                    val velocityY = velocityTracker?.calculateVelocity()?.y ?: 0f
+                                    velocityTracker = null
+                                    val viewportHeight = size.height.toFloat().coerceAtLeast(1f)
+                                    val dismiss = currentY >= viewportHeight * SWIPE_DISMISS_FRACTION ||
+                                        (velocityY >= swipeFlingThresholdPx &&
+                                            currentY > viewportHeight * SWIPE_FLING_MIN_FRACTION)
+                                    coroutineScope.launch {
+                                        if (dismiss) {
+                                            animate(
+                                                initialValue = currentY,
+                                                targetValue = viewportHeight,
+                                                animationSpec = tween(
+                                                    durationMillis = 180,
+                                                    easing = FastOutSlowInEasing
+                                                )
+                                            ) { value, _ ->
+                                                swipeDragState.offsetY.floatValue = value
+                                            }
+                                            swipeDragState.isDragging.value = false
+                                            (onSwipeDismiss ?: onBack)()
+                                            swipeDragState.offsetY.floatValue = 0f
+                                        } else {
+                                            animate(
+                                                initialValue = currentY,
+                                                targetValue = 0f,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.85f,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
+                                            ) { value, _ ->
+                                                swipeDragState.offsetY.floatValue = value
+                                            }
+                                            swipeDragState.isDragging.value = false
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    velocityTracker = null
+                                    coroutineScope.launch {
+                                        animate(
+                                            initialValue = swipeDragState.offsetY.floatValue,
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.85f,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                        ) { value, _ ->
+                                            swipeDragState.offsetY.floatValue = value
+                                        }
+                                        swipeDragState.isDragging.value = false
+                                    }
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    velocityTracker?.addPosition(change.uptimeMillis, change.position)
+                                    // Atualização síncrona: zero coroutine por evento de toque.
+                                    swipeDragState.offsetY.floatValue =
+                                        (swipeDragState.offsetY.floatValue + dragAmount).coerceAtLeast(0f)
+                                }
+                            )
+                        }
+                    } else Modifier
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(playerBg)
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                PlayerTopBar(
+                    showBackButton = showBackButton,
+                    onBack = onBack,
+                    onLyricsClick = {
+                        if (!isLandscape) showLyricsPortrait = !showLyricsPortrait
+                    },
+                    lyricsEnabled = state.hasTrack,
+                    lyricsActive = showLyrics,
+                    onQueueClick = { showQueueSheet = true },
+                    queueEnabled = state.hasTrack,
+                    queueActive = showQueueSheet,
+                    onEqualizerClick = { eqController.setAutoEqEnabled(!eqState.isAutoEqEnabled) },
+                    autoEqLabel = when {
+                        eqState.isAutoEqEnabled && !eqState.isSupported -> "Auto-EQ indisponível neste dispositivo/saída"
+                        eqState.isAutoEqEnabled -> "Auto-EQ ativo • Perfil: ${eqState.appliedProfile.displayName}"
+                        else -> "Auto-EQ desligado • toque para ativar"
+                    },
+                    autoEqActive = eqState.isAutoEqEnabled && eqState.isSupported
+                )
+
+                if (!state.hasTrack) {
+                    PlayerEmptyContent()
+                    return@Column
+                }
+
+                if (isLandscape) {
+                    LandscapePlayerContent(
+                        state = state,
+                        lyrics = currentLyrics,
+                        swipeDragState = swipeDragState,
+                        displayPosition = displayPosition,
+                        maxValue = maxValue,
+                        duration = duration,
+                        onSeekTo = viewModel::seekTo,
+                        onValueChange = { value ->
+                            isDragging = true
+                            dragValue = value
+                        },
+                        onValueChangeFinished = {
+                            isDragging = false
+                            viewModel.seekTo(dragValue.toLong())
+                        },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onPrevious = viewModel::previous,
+                        onTogglePlay = viewModel::togglePlayPause,
+                        onNext = viewModel::next,
+                        onCycleRepeat = viewModel::cycleRepeatMode,
+                        onOpenSpeedSheet = { showSpeedSheet = true },
+                        onQueueClick = { showQueueSheet = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                } else {
+                    PortraitPlayerContent(
+                        state = state,
+                        lyrics = currentLyrics,
+                        showLyrics = showLyricsPortrait,
+                        visualizerEnabled = visualizerEnabled,
+                        swipeDragState = swipeDragState,
+                        displayPosition = displayPosition,
+                        maxValue = maxValue,
+                        duration = duration,
+                        dynamicAccent = dynamicAccent,
+                        onSeekTo = viewModel::seekTo,
+                        onValueChange = { value ->
+                            isDragging = true
+                            dragValue = value
+                        },
+                        onValueChangeFinished = {
+                            isDragging = false
+                            viewModel.seekTo(dragValue.toLong())
+                        },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onPrevious = viewModel::previous,
+                        onTogglePlay = viewModel::togglePlayPause,
+                        onNext = viewModel::next,
+                        onCycleRepeat = viewModel::cycleRepeatMode,
+                        onSelectSpeed = viewModel::setSpeed,
+                        onOpenSpeedSheet = { showSpeedSheet = true },
+                        onQueueClick = { showQueueSheet = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSpeedSheet) {
+        SpeedSheet(
+            selected = state.speed,
+            onSelect = { speed ->
+                viewModel.setSpeed(speed)
+                showSpeedSheet = false
+            },
+            onDismiss = { showSpeedSheet = false }
+        )
+    }
+
+    if (showQueueSheet) {
+        QueueSheet(
+            queue = state.queue,
+            currentIndex = state.queueIndex,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatMode = state.repeatMode,
+            smartShuffleMode = state.smartShuffleMode,
+            onToggleShuffle = viewModel::toggleShuffle,
+            onCycleRepeat = viewModel::cycleRepeatMode,
+            onSmartShuffle = { mode ->
+                viewModel.reorderQueueWithSmartShuffle(mode)
+            },
+            onSelect = { index ->
+                viewModel.playQueueItem(index)
+                showQueueSheet = false
+            },
+            onDismiss = { showQueueSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun PortraitPlayerContent(
+    state: PlaybackUiState,
+    lyrics: List<LyricLine>,
+    showLyrics: Boolean,
+    visualizerEnabled: Boolean,
+    swipeDragState: PlayerSwipeDragState,
+    displayPosition: Float,
+    maxValue: Float,
+    duration: Long,
+    dynamicAccent: Color,
+    onSeekTo: (Long) -> Unit,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onSelectSpeed: (Float) -> Unit,
+    onOpenSpeedSheet: () -> Unit,
+    onQueueClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Column(
+        modifier = modifier.graphicsLayer(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AnimatedContent(
+            targetState = showLyrics,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+            label = "portraitCoverOrLyrics",
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+                .aspectRatio(1f)
+                // Rasteriza capa/letras em uma textura única durante o arraste.
+                .graphicsLayer()
+        ) { lyricsVisible ->
+            if (lyricsVisible) {
+                SynchronizedLyricsPanel(
+                    lyrics = lyrics,
+                    positionMs = state.positionMs,
+                    onSeekTo = onSeekTo,
+                    isDraggingState = swipeDragState.isDragging,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PlayerCoverSection(
+                        albumId = state.albumId,
+                        songId = state.currentSongId ?: 0L,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (visualizerEnabled) {
+                        AudioVisualizer(
+                            isPlaying = state.isPlaying,
+                            enabled = visualizerEnabled,
+                            isDraggingState = swipeDragState.isDragging,
+                            barColor = dynamicAccent.takeIf { it != colors.background },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(60.dp)
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        PlayerMetadata(
+            title = state.title.ifBlank { stringResource(R.string.player_empty_title) },
+            artist = state.artist.ifBlank { stringResource(R.string.unknown_artist) },
+            album = state.album.takeIf { it.isNotBlank() && it != state.title },
+            isBuffering = state.isBuffering,
+            hasError = state.error,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        PlayerProgressSection(
+            displayPosition = displayPosition,
+            maxValue = maxValue,
+            duration = duration,
+            enabled = duration > 0L,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        PlayerTransportControls(
+            isPlaying = state.isPlaying,
+            isBuffering = state.isBuffering,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatMode = state.repeatMode,
+            onToggleShuffle = onToggleShuffle,
+            onPrevious = onPrevious,
+            onTogglePlay = onTogglePlay,
+            onNext = onNext,
+            onCycleRepeat = onCycleRepeat,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        PlayerSpeedAndQueueDock(
+            speed = state.speed,
+            queue = state.queue,
+            queueIndex = state.queueIndex,
+            onSelectSpeed = onSelectSpeed,
+            onOpenSpeedSheet = onOpenSpeedSheet,
+            onQueueClick = onQueueClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp)
+        )
+    }
+}
+
+@Composable
+private fun LandscapePlayerContent(
+    state: PlaybackUiState,
+    lyrics: List<LyricLine>,
+    swipeDragState: PlayerSwipeDragState,
+    displayPosition: Float,
+    maxValue: Float,
+    duration: Long,
+    onSeekTo: (Long) -> Unit,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenSpeedSheet: () -> Unit,
+    onQueueClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Row(
+        modifier = modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Lado esquerdo: vinil + controles compactos.
+        Column(
+            modifier = Modifier
+                .weight(0.85f)
+                .fillMaxHeight()
+                .graphicsLayer(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                SpinningVinylCover(
+                    albumId = state.albumId,
+                    songId = state.currentSongId ?: 0L,
+                    isPlaying = state.isPlaying,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                PlayerProgressSection(
+                    displayPosition = displayPosition,
+                    maxValue = maxValue,
+                    duration = duration,
+                    enabled = duration > 0L,
+                    onValueChange = onValueChange,
+                    onValueChangeFinished = onValueChangeFinished,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                PlayerTransportControls(
+                    isPlaying = state.isPlaying,
+                    isBuffering = state.isBuffering,
+                    hasPrevious = state.hasPrevious,
+                    hasNext = state.hasNext,
+                    shuffleEnabled = state.shuffleEnabled,
+                    repeatMode = state.repeatMode,
+                    onToggleShuffle = onToggleShuffle,
+                    onPrevious = onPrevious,
+                    onTogglePlay = onTogglePlay,
+                    onNext = onNext,
+                    onCycleRepeat = onCycleRepeat,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceGlass.copy(alpha = 0.85f))
+                            .border(1.dp, colors.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenSpeedSheet)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = LeleuIcons.SpeedFilled,
+                            contentDescription = stringResource(R.string.player_speed),
+                            tint = colors.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = PlaybackSpeeds.label(state.speed),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary
+                        )
+                    }
+
+                    if (state.queue.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        LeleuIconButton(
+                            icon = LeleuIcons.QueueMusic,
+                            contentDescription = stringResource(R.string.action_queue),
+                            onClick = onQueueClick
+                        )
+                    }
+                }
+            }
+        }
+
+        // Lado direito: metadados + MESMO painel de letras sincronizadas do retrato,
+        // sempre visível em paisagem.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .graphicsLayer()
+        ) {
+            PlayerMetadata(
+                title = state.title.ifBlank { stringResource(R.string.player_empty_title) },
+                artist = state.artist.ifBlank { stringResource(R.string.unknown_artist) },
+                album = state.album.takeIf { it.isNotBlank() && it != state.title },
+                isBuffering = state.isBuffering,
+                hasError = state.error,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            SynchronizedLyricsPanel(
+                lyrics = lyrics,
+                positionMs = state.positionMs,
+                onSeekTo = onSeekTo,
+                snapToCurrentOnMount = true,
+                isDraggingState = swipeDragState.isDragging,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerTopBar(
+    showBackButton: Boolean,
+    onBack: () -> Unit,
+    onLyricsClick: () -> Unit,
+    lyricsEnabled: Boolean,
+    lyricsActive: Boolean,
+    onQueueClick: () -> Unit,
+    queueEnabled: Boolean,
+    queueActive: Boolean,
+    onEqualizerClick: () -> Unit,
+    autoEqLabel: String? = null,
+    autoEqActive: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showBackButton) {
+            LeleuIconButton(
+                icon = LeleuIcons.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+                onClick = onBack
+            )
+        } else {
+            Spacer(Modifier.size(44.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.clickable(onClick = onEqualizerClick)
+        ) {
+            Text(
+                text = stringResource(R.string.player_now_playing),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    letterSpacing = 2.4.sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = colors.accent.copy(alpha = 0.78f)
+            )
+            if (autoEqLabel != null) {
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(
+                            if (autoEqActive) colors.accent.copy(alpha = 0.18f)
+                            else colors.surfaceElevated
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (autoEqActive) {
+                                colors.accent.copy(alpha = 0.65f)
+                            } else {
+                                colors.outline.copy(alpha = 0.45f)
+                            },
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = autoEqLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (autoEqActive) colors.accent else colors.textMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        LeleuIconButton(
+            icon = LeleuIcons.GraphicEq,
+            contentDescription = "Auto-EQ inteligente",
+            onClick = onEqualizerClick,
+            active = autoEqActive,
+            enabled = true
+        )
+        LeleuIconButton(
+            icon = if (lyricsActive) LeleuIcons.LyricsFilled else LeleuIcons.Lyrics,
+            contentDescription = stringResource(R.string.action_lyrics),
+            onClick = onLyricsClick,
+            active = lyricsActive,
+            enabled = lyricsEnabled
+        )
+        LeleuIconButton(
+            icon = if (queueActive) LeleuIcons.QueueMusicFilled else LeleuIcons.QueueMusic,
+            contentDescription = stringResource(R.string.action_queue),
+            onClick = onQueueClick,
+            active = queueActive,
+            enabled = queueEnabled
+        )
+    }
+}
+
+@Composable
+private fun PlayerEmptyContent(modifier: Modifier = Modifier) {
+    val colors = LeleuTheme.colors
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        LeleuLogo(
+            description = stringResource(R.string.brand_content_description),
+            animated = true
+        )
+        Spacer(Modifier.height(28.dp))
+        Text(
+            text = stringResource(R.string.player_empty_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.player_empty_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 32.dp)
+        )
+    }
+}
+
+@Composable
+private fun PlayerCoverSection(
+    albumId: Long,
+    songId: Long,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    val coverShape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(10.dp)
+                .shadow(
+                    elevation = 28.dp,
+                    shape = coverShape,
+                    ambientColor = colors.accent.copy(alpha = 0.18f),
+                    spotColor = colors.accent.copy(alpha = 0.22f)
+                )
+        )
+        key(songId) {
+            CoverImage(
+                albumId = albumId,
+                songId = songId,
+                size = CoverSize.LARGE,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(coverShape)
+                    .border(
+                        width = 1.5.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                colors.accent.copy(alpha = 0.45f),
+                                colors.outline.copy(alpha = 0.30f),
+                                colors.tertiary.copy(alpha = 0.18f)
+                            )
+                        ),
+                        shape = coverShape
+                    ),
+                shape = coverShape
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerMetadata(
+    title: String,
+    artist: String,
+    album: String?,
+    isBuffering: Boolean,
+    hasError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = 30.sp,
+                letterSpacing = (-0.5).sp
+            ),
+            color = colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            text = artist,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        if (!album.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = album,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (isBuffering) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    strokeWidth = 1.8.dp,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = stringResource(R.string.player_buffering),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.accent
+                )
+            }
+        } else if (hasError) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.player_error),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.danger
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerProgressSection(
+    displayPosition: Float,
+    maxValue: Float,
+    duration: Long,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = colors.tertiary,
+        activeTrackColor = colors.accent,
+        inactiveTrackColor = colors.outlineStrong.copy(alpha = 0.55f),
+        disabledThumbColor = colors.textMuted,
+        disabledActiveTrackColor = colors.outline,
+        disabledInactiveTrackColor = colors.outline
+    )
+
+    Column(modifier = modifier) {
+        Slider(
+            value = displayPosition,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            valueRange = 0f..maxValue,
+            enabled = enabled,
+            colors = sliderColors,
+            thumb = {
+                Box(
+                    modifier = Modifier.size(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .shadow(
+                                elevation = if (enabled) 6.dp else 0.dp,
+                                shape = CircleShape,
+                                ambientColor = colors.tertiary.copy(alpha = 0.45f),
+                                spotColor = colors.tertiary.copy(alpha = 0.55f)
+                            )
+                            .clip(CircleShape)
+                            .background(if (enabled) colors.tertiary else colors.textMuted)
+                            .border(1.5.dp, colors.backgroundDeep.copy(alpha = 0.6f), CircleShape)
+                    )
+                }
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    colors = sliderColors,
+                    enabled = enabled,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                    modifier = Modifier.height(5.dp)
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = DurationFormat.label(displayPosition.toLong()),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.accent
+            )
+            Text(
+                text = DurationFormat.label(duration),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerTransportControls(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    hasPrevious: Boolean,
+    hasNext: Boolean,
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ShuffleModeButton(
+            enabled = shuffleEnabled,
+            onClick = onToggleShuffle,
+            size = if (compact) 38.dp else 44.dp
+        )
+
+        SkipButton(
+            icon = LeleuIcons.SkipPreviousFilled,
+            contentDescription = stringResource(R.string.action_previous),
+            onClick = onPrevious,
+            enabled = hasPrevious,
+            size = if (compact) 48.dp else 60.dp
+        )
+
+        PlayPauseButton(
+            isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            onClick = onTogglePlay,
+            size = if (compact) 64.dp else 86.dp
+        )
+
+        SkipButton(
+            icon = LeleuIcons.SkipNextFilled,
+            contentDescription = stringResource(R.string.action_next),
+            onClick = onNext,
+            enabled = hasNext,
+            size = if (compact) 48.dp else 60.dp
+        )
+
+        RepeatModeButton(
+            repeatMode = repeatMode,
+            onClick = onCycleRepeat,
+            size = if (compact) 38.dp else 44.dp
+        )
+    }
+}
+
+@Composable
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 86.dp
+) {
+    val colors = LeleuTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = 20.dp,
+                shape = CircleShape,
+                ambientColor = colors.accent.copy(alpha = 0.35f),
+                spotColor = colors.accent.copy(alpha = 0.50f)
+            )
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        colors.accent,
+                        colors.secondaryBlue,
+                        colors.primaryBlue
+                    )
+                )
+            )
+            .border(2.dp, colors.accent.copy(alpha = 0.55f), CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isBuffering) {
+            CircularProgressIndicator(
+                color = colors.onAccent,
+                strokeWidth = 2.8.dp,
+                modifier = Modifier.size(size * 0.35f)
+            )
+        } else {
+            Icon(
+                imageVector = if (isPlaying) LeleuIcons.PauseFilled else LeleuIcons.PlayArrowFilled,
+                contentDescription = null,
+                tint = colors.onAccent,
+                modifier = Modifier.size(size * 0.50f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkipButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 60.dp
+) {
+    val colors = LeleuTheme.colors
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.surface.copy(alpha = 0.6f))
+            .border(1.dp, colors.outline.copy(alpha = 0.5f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) colors.textPrimary else colors.textMuted.copy(alpha = 0.4f),
+            modifier = Modifier.size(size * 0.5f)
+        )
+    }
+}
+
+@Composable
+private fun PlayerSpeedAndQueueDock(
+    speed: Float,
+    queue: List<QueueItem>,
+    queueIndex: Int,
+    onSelectSpeed: (Float) -> Unit,
+    onOpenSpeedSheet: () -> Unit,
+    onQueueClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    val currentSpeed = PlaybackSpeeds.normalize(speed)
+    val isModified = currentSpeed != PlaybackSpeeds.DEFAULT
+    val dockShape = RoundedCornerShape(20.dp)
+
+    Column(
+        modifier = modifier
+            .clip(dockShape)
+            .background(colors.surfaceGlass.copy(alpha = 0.85f))
+            .border(1.dp, colors.outline.copy(alpha = 0.65f), dockShape)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenSpeedSheet)
+                .padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = LeleuIcons.SpeedFilled,
+                contentDescription = stringResource(R.string.player_speed),
+                tint = if (isModified) colors.tertiary else colors.accent,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.player_speed),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = PlaybackSpeeds.label(speed),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = if (isModified) colors.tertiary else colors.accent
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PlaybackSpeeds.ALL.forEach { option ->
+                val selected = option == currentSpeed
+                val chipShape = RoundedCornerShape(10.dp)
+                val compactLabel = when (option) {
+                    0.50f -> "0.5x"
+                    1.00f -> "1x"
+                    1.50f -> "1.5x"
+                    2.00f -> "2x"
+                    else -> PlaybackSpeeds.label(option)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(chipShape)
+                        .background(
+                            if (selected) colors.tertiary.copy(alpha = 0.16f)
+                            else colors.surface.copy(alpha = 0.70f)
+                        )
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) colors.tertiary else colors.outline.copy(alpha = 0.50f),
+                            shape = chipShape
+                        )
+                        .clickable { onSelectSpeed(option) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = compactLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            letterSpacing = 0.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
+                        ),
+                        color = if (selected) colors.tertiary else colors.textSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        if (queue.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.outline.copy(alpha = 0.40f))
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onQueueClick)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = LeleuIcons.QueueMusicFilled,
+                    contentDescription = stringResource(R.string.action_queue),
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.player_queue_title),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                val queueBadge = if (queueIndex in queue.indices) {
+                    "${queueIndex + 1} / ${queue.size}"
+                } else {
+                    "${queue.size}"
+                }
+                Text(
+                    text = queueBadge,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.accent
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberDynamicPlayerAccent(
+    songId: Long?,
+    albumId: Long,
+    isDark: Boolean,
+    fallbackColor: Color
+): Color {
+    val repository = LocalCoverRepository.current
+    var targetColor by remember(fallbackColor) { mutableStateOf(fallbackColor) }
+
+    LaunchedEffect(songId, repository, isDark, fallbackColor) {
+        if (songId == null || songId <= 0L || repository == null) {
+            targetColor = fallbackColor
+            return@LaunchedEffect
+        }
+        val bitmap = repository.peek(albumId = albumId, songId = songId, size = CoverSize.THUMB)
+            ?: repository.load(albumId = albumId, songId = songId, size = CoverSize.LARGE)
+        if (bitmap == null) {
+            targetColor = fallbackColor
+            return@LaunchedEffect
+        }
+        targetColor = withContext(Dispatchers.Default) {
+            extractAdaptiveAccentColor(bitmap, isDark, fallbackColor) ?: fallbackColor
+        }
+    }
+
+    val animatedColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = tween(durationMillis = 600),
+        label = "player_dynamic_bg"
+    )
+    return animatedColor
+}
+
+private fun extractAdaptiveAccentColor(
+    bitmap: Bitmap,
+    isDark: Boolean,
+    fallbackColor: Color
+): Color? {
+    val palette = Palette.from(bitmap).maximumColorCount(16).generate()
+    val rgb = if (isDark) {
+        palette.darkVibrantSwatch?.rgb
+            ?: palette.darkMutedSwatch?.rgb
+            ?: palette.dominantSwatch?.rgb
+            ?: palette.vibrantSwatch?.rgb
+            ?: palette.mutedSwatch?.rgb
+    } else {
+        palette.lightVibrantSwatch?.rgb
+            ?: palette.lightMutedSwatch?.rgb
+            ?: palette.vibrantSwatch?.rgb
+            ?: palette.dominantSwatch?.rgb
+            ?: palette.mutedSwatch?.rgb
+    } ?: return null
+
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(rgb, hsl)
+    if (isDark) {
+        hsl[1] = hsl[1].coerceAtMost(0.50f)
+        hsl[2] = hsl[2].coerceIn(0.08f, 0.20f)
+    } else {
+        hsl[1] = hsl[1].coerceAtMost(0.45f)
+        hsl[2] = hsl[2].coerceIn(0.84f, 0.94f)
+    }
+    val adjusted = Color(ColorUtils.HSLToColor(hsl))
+    return lerp(fallbackColor, adjusted, 0.72f)
+}
+
+/**
+ * Estado isolado do swipe. [offsetY] é atualizado no pointerInput e lido somente
+ * dentro de graphicsLayer; [isDragging] é observado apenas pelos componentes
+ * que precisam congelar animações (visualizador e letras), nunca pelo layout raiz.
+ */
+private class PlayerSwipeDragState {
+    val offsetY = mutableFloatStateOf(0f)
+    val isDragging = mutableStateOf(false)
+}
+
+private const val SWIPE_DISMISS_FRACTION = 0.35f
+private const val SWIPE_FLING_MIN_FRACTION = 0.08f

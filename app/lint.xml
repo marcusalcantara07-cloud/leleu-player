@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        Ícones adaptativos precisam da pasta -v26 para o AAPT reconhecer o
+        elemento <adaptive-icon>. O aviso ObsoleteSdkInt não se aplica aqui.
+    -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+
+    <!--
+        Media3 marca ExoPlayer/MediaSession como UnstableApi. O app usa apenas
+        a API pública documentada e o compilador Kotlin já aceita o uso; o
+        opt-in global evita que a anotação se propague por todas as telas.
+    -->
+    <issue id="UnsafeOptInUsageError">
+        <option name="opt-in" value="androidx.media3.common.util.UnstableApi" />
+    </issue>
+</lint>

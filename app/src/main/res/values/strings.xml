@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marca -->
+    <string name="app_name">Leleu Player</string>
+    <string name="brand_name" translatable="false">LELEU</string>
+    <string name="brand_subtitle" translatable="false">PLAYER</string>
+    <string name="brand_content_description">Leleu Player</string>
+    <string name="brand_logo_action">Animar a logo do Leleu Player</string>
+
+    <!-- Ações -->
+    <string name="action_search">Pesquisar</string>
+    <string name="action_sort">Ordenar</string>
+    <string name="action_settings">Configurações</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_clear_search">Limpar pesquisa</string>
+
+    <!-- Biblioteca -->
+    <string name="search_placeholder">Buscar músicas, artistas, álbuns…</string>
+    <string name="tab_songs">Músicas</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_artists">Artistas</string>
+    <string name="tab_albums">Álbuns</string>
+    <string name="tab_folders">Pastas</string>
+
+    <string name="empty_label_songs">SEM MÚSICAS</string>
+    <string name="empty_label_playlists">SEM PLAYLISTS</string>
+    <string name="empty_label_artists">SEM ARTISTAS</string>
+    <string name="empty_label_albums">SEM ÁLBUNS</string>
+    <string name="empty_label_folders">SEM PASTAS</string>
+
+    <string name="empty_songs_title">Sua biblioteca começa aqui</string>
+    <string name="empty_songs_description">Quando a biblioteca do aparelho for lida, suas músicas vão aparecer neste espaço. Nada sai do dispositivo.</string>
+    <string name="empty_playlists_title">Nenhuma playlist ainda</string>
+    <string name="empty_playlists_description">Coleções para organizar suas faixas do seu jeito, na ordem que você quiser.</string>
+    <string name="empty_artists_title">Nenhum artista ainda</string>
+    <string name="empty_artists_description">Os artistas serão agrupados automaticamente a partir das informações dos arquivos.</string>
+    <string name="empty_albums_title">Nenhum álbum ainda</string>
+    <string name="empty_albums_description">Os álbuns aparecerão conforme os metadados das suas músicas forem lidos.</string>
+    <string name="empty_folders_title">Nenhuma pasta indexada</string>
+    <string name="empty_folders_description">As pastas com áudio do aparelho serão listadas aqui.</string>
+
+    <!-- Ordenação -->
+    <string name="sort_sheet_title">Músicas ordenadas por</string>
+    <string name="sort_recent">Mais recentes</string>
+    <string name="sort_most_played">Mais tocadas</string>
+    <string name="sort_az">A a Z</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_longest">Maior duração</string>
+    <string name="sort_shortest">Menor duração</string>
+
+    <!-- Configurações -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_subtitle">Ajustes do aplicativo</string>
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_theme_mode_title">Modo de brilho</string>
+    <string name="settings_theme_mode_dark">Escuro</string>
+    <string name="settings_theme_mode_light">Claro</string>
+    <string name="settings_theme_mode_system">Sistema</string>
+    <string name="settings_theme_palette_title">Paleta de cores</string>
+    <string name="settings_palette_music_listen">Music Listen (padrão)</string>
+    <string name="settings_palette_leleu">Padrão Leleu</string>
+    <string name="settings_palette_gold">Dourado</string>
+    <string name="settings_palette_blue">Azul</string>
+    <string name="settings_palette_green">Verde</string>
+    <string name="settings_palette_orange">Laranja</string>
+    <string name="settings_palette_pink">Rosa</string>
+    <string name="settings_palette_purple">Roxo</string>
+    <string name="settings_palette_dynamic">Dinâmica (Sistema)</string>
+    <string name="settings_section_playback">Reprodução</string>
+    <string name="settings_speed_title">Velocidade de reprodução</string>
+    <string name="settings_crossfade_title">Crossfade</string>
+    <string name="settings_crossfade_off">Desativado</string>
+    <string name="settings_crossfade_seconds">%d s</string>
+    <string name="settings_crossfade_sheet_title">Crossfade entre faixas</string>
+    <string name="settings_crossfade_sheet_desc">Faz uma transição suave de volume entre o final de uma música e o início da próxima.</string>
+    <string name="settings_visualizer_title">Visualizador de música</string>
+    <string name="settings_visualizer_subtitle">Exibe ondas reativas no player durante a reprodução</string>
+    <string name="settings_visualizer_permission_denied">Permissão de áudio necessária para exibir o visualizador de música.</string>
+    <string name="settings_equalizer_title">Equalizador e Auto-EQ</string>
+    <string name="settings_section_memories">Memórias Musicais e Privacidade</string>
+    <string name="settings_memories_toggle_title">Memórias Musicais (Recap mensal e anual)</string>
+    <string name="settings_memories_toggle_subtitle">Registra histórico local 100% offline para os recaps. Nenhum dado sai do seu aparelho.</string>
+    <string name="settings_memories_view_title">Ver Memórias Musicais</string>
+    <string name="settings_clear_history_title">Limpar histórico de escuta</string>
+    <string name="dialog_disable_memories_title">Desativar Memórias Musicais?</string>
+    <string name="dialog_disable_memories_desc">Novos eventos de reprodução deixarão de ser registrados. Seus dados já gravados ficam salvos no aparelho, ou você pode limpá-los agora.</string>
+    <string name="dialog_clear_history_title">Limpar histórico local?</string>
+    <string name="dialog_clear_history_desc">Deseja apagar todos os eventos de escuta gravados no aparelho? A contagem simples de reproduções das músicas não será afetada.</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_disable_only">Apenas desativar</string>
+    <string name="action_disable_and_clear">Desativar e limpar histórico</string>
+    <string name="action_clear">Limpar</string>
+    <string name="settings_section_about">Sobre</string>
+    <string name="settings_version_title">Versão</string>
+    <string name="settings_creator_title">Criador</string>
+    <string name="settings_creator_value" translatable="false">cysilva</string>
+    <string name="settings_instagram_title" translatable="false">Instagram</string>
+    <string name="settings_instagram_handle" translatable="false">@cysilva.ma</string>
+    <string name="settings_instagram_unavailable">Nenhum aplicativo disponível para abrir o link.</string>
+    <string name="settings_about_text">Player local de músicas sem anúncios, focado em simplicidade, desempenho e reprodução offline da sua biblioteca.</string>
+
+    <!-- Player -->
+    <string name="notification_channel_name">Reprodução em andamento</string>
+    <string name="action_play">Reproduzir</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_next">Próxima</string>
+    <string name="action_previous">Anterior</string>
+    <string name="action_queue">Fila de reprodução</string>
+    <string name="action_shuffle_on">Ordem aleatória ativada</string>
+    <string name="action_shuffle_off">Ordem aleatória desativada</string>
+    <string name="action_repeat_off">Repetição desativada</string>
+    <string name="action_repeat_all">Repetir fila inteira</string>
+    <string name="action_repeat_one">Repetir música atual</string>
+    <string name="player_now_playing">REPRODUZINDO</string>
+    <string name="player_buffering">Preparando áudio…</string>
+    <string name="player_speed">Velocidade</string>
+    <string name="player_speed_sheet_title">Velocidade de reprodução</string>
+    <string name="player_speed_preserves_pitch">A tonalidade é preservada em todas as velocidades.</string>
+    <string name="player_queue_title">Fila de reprodução</string>
+    <string name="player_queue_now">Tocando agora</string>
+    <string name="player_empty_title">Nada tocando</string>
+    <string name="player_empty_description">Escolha uma música na biblioteca para começar.</string>
+    <string name="player_error">Não foi possível reproduzir esta música.</string>
+    <string name="mini_player_open">Abrir tela de reprodução</string>
+
+    <!-- Letras -->
+    <string name="action_lyrics">Letras</string>
+    <string name="lyrics_empty_title">Nenhuma letra encontrada</string>
+    <string name="lyrics_empty_description">Adicione um arquivo .lrc com o mesmo nome na pasta da música para acompanhar a letra sincronizada.</string>
+
+    <!-- Navegação -->
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_player">Reproduzindo</string>
+    <string name="nav_settings">Configurações</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Controles de reprodução do Leleu Player</string>
+    <string name="widget_cover_desc">Capa da música atual</string>
+    <string name="widget_tap_to_open">Toque para abrir o player</string>
+
+    <!-- Permissão de áudio -->
+    <string name="permission_label">ACESSO AO ÁUDIO</string>
+    <string name="permission_title">Encontrar suas músicas</string>
+    <string name="permission_description">O Leleu Player precisa acessar os arquivos de áudio do aparelho para listar suas músicas, artistas, álbuns e pastas. Nada sai do dispositivo.</string>
+    <string name="permission_action_allow">Permitir acesso</string>
+    <string name="permission_denied_label">PERMISSÃO NECESSÁRIA</string>
+    <string name="permission_denied_title">Biblioteca bloqueada</string>
+    <string name="permission_denied_description">Sem acesso aos arquivos de áudio não é possível exibir sua biblioteca musical. Você pode tentar novamente quando quiser.</string>
+    <string name="permission_action_retry">Tentar novamente</string>
+    <string name="permission_action_settings">Abrir configurações</string>
+
+    <!-- Biblioteca real -->
+    <string name="library_loading">Lendo músicas do aparelho…</string>
+    <string name="library_error_title">Não foi possível ler a biblioteca</string>
+    <string name="library_error_retry">Tentar novamente</string>
+    <string name="unknown_artist">Artista desconhecido</string>
+    <string name="unknown_album">Álbum desconhecido</string>
+    <string name="unknown_folder">Armazenamento interno</string>
+    <string name="search_empty_title">Nenhum resultado</string>
+    <string name="search_empty_description">Tente buscar por outro título, artista, álbum ou pasta.</string>
+    <plurals name="song_count">
+        <item quantity="one">%d música</item>
+        <item quantity="other">%d músicas</item>
+    </plurals>
+</resources>
