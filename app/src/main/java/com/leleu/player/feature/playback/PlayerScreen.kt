@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,10 +65,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -113,7 +119,9 @@ fun PlayerScreen(
     viewModel: PlaybackViewModel,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
-    onSwipeDismiss: (() -> Unit)? = null
+    onSwipeDismiss: (() -> Unit)? = null,
+    externalOffsetY: Animatable<Float, AnimationVector1D>? = null,
+    viewportHeightPx: Float? = null
 ) {
     val colors = LeleuTheme.colors
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -137,10 +145,11 @@ fun PlayerScreen(
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
-    // O deslocamento do swipe é escrito de forma síncrona no pointerInput e lido
-    // apenas no graphicsLayer. Nenhuma recomposição acontece por delta de toque.
+    // O deslocamento do swipe é escrito de forma síncrona e lido apenas no graphicsLayer.
+    // Nenhuma recomposição acontece por delta de toque.
     val swipeDragState = remember { PlayerSwipeDragState() }
-    val swipeFlingThresholdPx = with(density) { 650.dp.toPx() }
+    val activeOffsetY = externalOffsetY ?: swipeDragState.offsetY
+    val dismissVelocityThresholdPx = with(density) { 1200.dp.toPx() }
 
     LaunchedEffect(state.currentSongId) {
         isDragging = false
@@ -183,71 +192,123 @@ fun PlayerScreen(
         val config = LocalConfiguration.current
         val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
         val showLyrics = if (isLandscape) false else showLyricsPortrait
-        val viewportHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val effectiveViewportHeightPx = (viewportHeightPx ?: with(density) { maxHeight.toPx() }).coerceAtLeast(1f)
+        val canSwipeDismiss = !isLandscape && showBackButton && !showQueueSheet && !showSpeedSheet
+
+        val settleSheet: (Float) -> Unit = { velocityY ->
+            val currentY = activeOffsetY.value.coerceAtLeast(0f)
+            val progress = (currentY / effectiveViewportHeightPx).coerceIn(0f, 1f)
+            val dismiss = velocityY > dismissVelocityThresholdPx || progress > SWIPE_DISMISS_FRACTION
+            coroutineScope.launch {
+                if (dismiss) {
+                    val remainingPx = (effectiveViewportHeightPx - currentY).coerceAtLeast(0f)
+                    val baseDuration = (LeleuMotionDurations.Medium * (1f - progress)).toInt()
+                    val velocityDuration = if (velocityY > 1f) {
+                        ((remainingPx / velocityY) * 1000f).toInt()
+                    } else {
+                        baseDuration
+                    }
+                    val durationMs = minOf(baseDuration, velocityDuration).coerceIn(90, LeleuMotionDurations.Medium)
+                    activeOffsetY.animateTo(
+                        targetValue = effectiveViewportHeightPx,
+                        initialVelocity = velocityY.coerceAtLeast(0f),
+                        animationSpec = tween(durationMillis = durationMs, easing = LeleuEasing)
+                    )
+                    swipeDragState.isDragging.value = false
+                    (onSwipeDismiss ?: onBack)()
+                    if (externalOffsetY == null) {
+                        activeOffsetY.snapTo(0f)
+                    }
+                } else {
+                    activeOffsetY.animateTo(
+                        targetValue = 0f,
+                        initialVelocity = velocityY,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                    swipeDragState.isDragging.value = false
+                }
+            }
+        }
+
         val draggableState = rememberDraggableState { delta ->
             coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                val next = (swipeDragState.offsetY.value + delta).coerceAtLeast(0f)
-                swipeDragState.offsetY.snapTo(next)
+                val next = (activeOffsetY.value + delta).coerceIn(0f, effectiveViewportHeightPx)
+                activeOffsetY.snapTo(next)
+            }
+        }
+
+        val playerNestedScrollConnection = remember(activeOffsetY, effectiveViewportHeightPx, canSwipeDismiss) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (!canSwipeDismiss || source != NestedScrollSource.UserInput) return Offset.Zero
+                    val current = activeOffsetY.value
+                    if (current <= 0f) return Offset.Zero
+                    val next = (current + available.y).coerceIn(0f, effectiveViewportHeightPx)
+                    val consumedY = next - current
+                    if (consumedY != 0f) {
+                        coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                            activeOffsetY.snapTo(next)
+                        }
+                    }
+                    return Offset(0f, consumedY)
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource
+                ): Offset {
+                    if (!canSwipeDismiss || source != NestedScrollSource.UserInput || available.y <= 0f) {
+                        return Offset.Zero
+                    }
+                    swipeDragState.isDragging.value = true
+                    val current = activeOffsetY.value
+                    val next = (current + available.y).coerceIn(0f, effectiveViewportHeightPx)
+                    val consumedY = next - current
+                    if (consumedY != 0f) {
+                        coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                            activeOffsetY.snapTo(next)
+                        }
+                    }
+                    return Offset(0f, consumedY)
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (!canSwipeDismiss || activeOffsetY.value <= 0f) return Velocity.Zero
+                    settleSheet(available.y)
+                    return available
+                }
             }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // Painel único rígido: traduz 1:1 com o dedo, sem scale/alpha nem crossfade.
                 .graphicsLayer {
-                    val currentY = swipeDragState.offsetY.value.coerceAtLeast(0f)
-                    val progress = (currentY / viewportHeightPx).coerceIn(0f, 1f)
-                    translationY = currentY
-                    val scale = 1f - 0.04f * progress
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - 0.15f * progress
+                    translationY = activeOffsetY.value.coerceAtLeast(0f)
                 }
                 .then(
-                    // Swipe-down apenas em retrato, conduzido por gesto (Animatable + velocity tracking)
-                    if (!isLandscape && showBackButton && !showQueueSheet) {
-                        Modifier.draggable(
-                            state = draggableState,
-                            orientation = Orientation.Vertical,
-                            startDragImmediately = false,
-                            onDragStarted = {
-                                swipeDragState.isDragging.value = true
-                                coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                                    swipeDragState.offsetY.stop()
-                                }
-                            },
-                            onDragStopped = { velocity ->
-                                val currentY = swipeDragState.offsetY.value.coerceAtLeast(0f)
-                                val dismiss = currentY >= viewportHeightPx * SWIPE_DISMISS_FRACTION ||
-                                    (velocity >= swipeFlingThresholdPx &&
-                                        currentY > viewportHeightPx * SWIPE_FLING_MIN_FRACTION)
-                                coroutineScope.launch {
-                                    if (dismiss) {
-                                        swipeDragState.offsetY.animateTo(
-                                            targetValue = viewportHeightPx,
-                                            initialVelocity = velocity,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
-                                        )
-                                        swipeDragState.isDragging.value = false
-                                        (onSwipeDismiss ?: onBack)()
-                                        swipeDragState.offsetY.snapTo(0f)
-                                    } else {
-                                        swipeDragState.offsetY.animateTo(
-                                            targetValue = 0f,
-                                            initialVelocity = velocity,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.85f,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        )
-                                        swipeDragState.isDragging.value = false
+                    if (canSwipeDismiss) {
+                        Modifier
+                            .nestedScroll(playerNestedScrollConnection)
+                            .draggable(
+                                state = draggableState,
+                                orientation = Orientation.Vertical,
+                                startDragImmediately = false,
+                                onDragStarted = {
+                                    swipeDragState.isDragging.value = true
+                                    coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                        activeOffsetY.stop()
                                     }
+                                },
+                                onDragStopped = { velocity ->
+                                    settleSheet(velocity)
                                 }
-                            }
-                        )
+                            )
                     } else Modifier
                 )
         ) {
@@ -1395,5 +1456,4 @@ private class PlayerSwipeDragState {
     val isDragging = mutableStateOf(false)
 }
 
-private const val SWIPE_DISMISS_FRACTION = 0.35f
-private const val SWIPE_FLING_MIN_FRACTION = 0.08f
+private const val SWIPE_DISMISS_FRACTION = 0.40f
