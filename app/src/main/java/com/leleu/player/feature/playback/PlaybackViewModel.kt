@@ -16,10 +16,6 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.leleu.player.data.lyrics.LyricsCache
-import com.leleu.player.data.lyrics.LyricsLoader
-import com.leleu.player.data.lyrics.LyricsRepository
-import com.leleu.player.domain.lyrics.LyricLine
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.domain.model.Song
 import com.leleu.player.domain.shuffle.SmartShuffleEngine
@@ -68,7 +64,6 @@ data class PlaybackUiState(
     val hasPrevious: Boolean = false,
     val queue: List<QueueItem> = emptyList(),
     val queueIndex: Int = -1,
-    val lyrics: List<LyricLine> = emptyList(),
     val genre: String = "",
     val audioSessionId: Int = 0,
     val error: Boolean = false
@@ -87,7 +82,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private val appContext = application.applicationContext
     private val preferences = PlaybackPreferences(appContext)
-    private val lyricsRepository = LyricsRepository.get(appContext)
     private val controllerFuture: ListenableFuture<MediaController>
 
     private var controller: MediaController? = null
@@ -104,21 +98,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val uiState: StateFlow<PlaybackUiState> = _uiState.asStateFlow()
-
-    /**
-     * Centraliza a leitura/cache das letras. O carregador só entrega listas
-     * vazias para a UI depois de uma leitura bem-sucedida (ou enquanto uma
-     * leitura está em andamento); falhas transitórias não contaminam o cache.
-     */
-    private val lyricsLoader = LyricsLoader(
-        source = lyricsRepository,
-        scope = viewModelScope,
-        onLyrics = { songId, lyrics ->
-            if (_uiState.value.currentSongId == songId) {
-                _uiState.update { it.copy(lyrics = lyrics) }
-            }
-        }
-    )
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -367,7 +346,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        lyricsLoader.cancel()
         controller?.removeListener(playerListener)
         controller = null
         MediaController.releaseFuture(controllerFuture)
@@ -423,7 +401,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     id
                 ).toString()
             }
-        val cachedLyrics = LyricsCache.get(songId, trackUri)
         val durationMs = player.duration.takeIf { it > 0L }
             ?: metadata?.durationMs?.takeIf { it > 0L }
             ?: 0L
@@ -468,16 +445,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 hasPrevious = player.hasPreviousMediaItem(),
                 queue = queue,
                 queueIndex = queueIndex,
-                lyrics = cachedLyrics
-                    ?: if (songId != null && songId == lyricsLoader.currentSongId) {
-                        it.lyrics
-                    } else {
-                        emptyList()
-                    },
                 error = false
             )
         }
-        lyricsLoader.onTrackChanged(songId, trackUri)
     }
 
     private fun buildQueueFromPlayer(player: Player): List<QueueItem> {

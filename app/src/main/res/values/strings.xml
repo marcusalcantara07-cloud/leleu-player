@@ -39,6 +39,52 @@
     <string name="empty_folders_title">Nenhuma pasta indexada</string>
     <string name="empty_folders_description">As pastas com áudio do aparelho serão listadas aqui.</string>
 
+    <!-- Playlists -->
+    <string name="playlists_new">Nova playlist</string>
+    <string name="playlists_section_system">Do sistema</string>
+    <string name="playlists_section_yours">Suas playlists</string>
+    <string name="playlists_empty_hint">Crie sua primeira playlist para organizar as músicas do aparelho do seu jeito.</string>
+    <string name="playlist_favorites_name">Músicas curtidas</string>
+    <string name="playlist_play">Reproduzir</string>
+    <string name="playlist_shuffle">Aleatório</string>
+    <string name="playlist_add_songs">Adicionar músicas</string>
+    <string name="playlist_remove_song">Remover da playlist</string>
+    <string name="playlist_unlike_song">Remover dos curtidos</string>
+    <string name="playlist_like_song">Curtir música</string>
+    <string name="playlist_view_details">Ver detalhes</string>
+    <string name="playlist_song_menu">Opções da música</string>
+    <string name="playlist_edit">Editar playlist</string>
+    <string name="playlist_delete">Excluir playlist</string>
+    <string name="playlist_create_title">Nova playlist</string>
+    <string name="playlist_edit_title">Editar playlist</string>
+    <string name="playlist_create">Criar</string>
+    <string name="playlist_name_label">Nome da playlist</string>
+    <string name="playlist_name_placeholder">Ex.: Treino, Me and my love…</string>
+    <string name="playlist_name_required">Dê um nome para a playlist.</string>
+    <string name="playlist_cover_gallery">Galeria</string>
+    <string name="playlist_cover_auto">Capa automática</string>
+    <string name="playlist_cover_remove">Remover capa</string>
+    <string name="playlist_crop_title">Ajustar capa</string>
+    <string name="playlist_crop_hint">Arraste para posicionar e use dois dedos para aproximar. A capa será cortada em formato quadrado.</string>
+    <string name="playlist_crop_confirm">Usar</string>
+    <string name="playlist_crop_error">Não foi possível carregar esta imagem.</string>
+    <string name="playlist_picker_title">Selecionar músicas</string>
+    <string name="playlist_picker_confirm">Adicionar (%d)</string>
+    <string name="playlist_delete_title">Excluir playlist?</string>
+    <string name="playlist_delete_desc">A playlist será removida. As músicas continuam no seu aparelho.</string>
+    <string name="playlist_delete_confirm">Excluir</string>
+    <string name="playlist_no_songs">Esta playlist ainda não tem músicas. Use \"Adicionar músicas\" para escolher da biblioteca.</string>
+    <string name="playlist_detail_artist">Artista</string>
+    <string name="playlist_detail_album">Álbum</string>
+    <string name="playlist_detail_duration">Duração</string>
+    <string name="playlist_detail_folder">Pasta</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_close">Fechar</string>
+    <plurals name="playlist_selected_count">
+        <item quantity="one">%d música selecionada</item>
+        <item quantity="other">%d músicas selecionadas</item>
+    </plurals>
+
     <!-- Ordenação -->
     <string name="sort_sheet_title">Músicas ordenadas por</string>
     <string name="sort_recent">Mais recentes</string>
@@ -122,11 +168,6 @@
     <string name="player_empty_description">Escolha uma música na biblioteca para começar.</string>
     <string name="player_error">Não foi possível reproduzir esta música.</string>
     <string name="mini_player_open">Abrir tela de reprodução</string>
-
-    <!-- Letras -->
-    <string name="action_lyrics">Letras</string>
-    <string name="lyrics_empty_title">Nenhuma letra encontrada</string>
-    <string name="lyrics_empty_description">Adicione um arquivo .lrc com o mesmo nome na pasta da música para acompanhar a letra sincronizada.</string>
 
     <!-- Navegação -->
     <string name="nav_library">Biblioteca</string>

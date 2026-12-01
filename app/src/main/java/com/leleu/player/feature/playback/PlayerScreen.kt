@@ -97,8 +97,6 @@ import com.leleu.player.core.design.theme.LeleuMotionDurations
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverSize
-import com.leleu.player.data.lyrics.LyricsCache
-import com.leleu.player.domain.lyrics.LyricLine
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.feature.playback.components.AudioVisualizer
 import com.leleu.player.feature.playback.components.QueueSheet
@@ -106,7 +104,6 @@ import com.leleu.player.feature.playback.components.RepeatModeButton
 import com.leleu.player.feature.playback.components.ShuffleModeButton
 import com.leleu.player.feature.playback.components.SpeedSheet
 import com.leleu.player.feature.playback.components.SpinningVinylCover
-import com.leleu.player.feature.playback.components.SynchronizedLyricsPanel
 import com.leleu.player.playback.PlaybackSpeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -140,8 +137,6 @@ fun PlayerScreen(
 
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
-    // Retrato inicia com letras fechadas; paisagem abre automaticamente por padrão.
-    var showLyricsPortrait by rememberSaveable { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
@@ -155,14 +150,6 @@ fun PlayerScreen(
         isDragging = false
         dragValue = 0f
     }
-
-    // Cache singleton: a rotação não relê nem re-parseia a letra.
-    val lyricsSnapshot by LyricsCache.entries.collectAsStateWithLifecycle()
-    val currentLyrics = LyricsCache.fromSnapshot(
-        snapshot = lyricsSnapshot,
-        songId = state.currentSongId,
-        uri = state.currentTrackUri
-    ) ?: state.lyrics
 
     val dynamicAccent = rememberDynamicPlayerAccent(
         songId = state.currentSongId,
@@ -191,7 +178,6 @@ fun PlayerScreen(
     ) {
         val config = LocalConfiguration.current
         val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
-        val showLyrics = if (isLandscape) false else showLyricsPortrait
         val effectiveViewportHeightPx = (viewportHeightPx ?: with(density) { maxHeight.toPx() }).coerceAtLeast(1f)
         val canSwipeDismiss = !isLandscape && showBackButton && !showQueueSheet && !showSpeedSheet
 
@@ -321,12 +307,6 @@ fun PlayerScreen(
                 PlayerTopBar(
                     showBackButton = showBackButton,
                     onBack = onBack,
-                    showLyricsButton = !isLandscape,
-                    onLyricsClick = {
-                        if (!isLandscape) showLyricsPortrait = !showLyricsPortrait
-                    },
-                    lyricsEnabled = state.hasTrack,
-                    lyricsActive = showLyrics,
                     onQueueClick = { showQueueSheet = true },
                     queueEnabled = state.hasTrack,
                     queueActive = showQueueSheet,
@@ -373,15 +353,12 @@ fun PlayerScreen(
                 } else {
                     PortraitPlayerContent(
                         state = state,
-                        lyrics = currentLyrics,
-                        showLyrics = showLyricsPortrait,
                         visualizerEnabled = visualizerEnabled,
                         swipeDragState = swipeDragState,
                         displayPosition = displayPosition,
                         maxValue = maxValue,
                         duration = duration,
                         dynamicAccent = dynamicAccent,
-                        onSeekTo = viewModel::seekTo,
                         onValueChange = { value ->
                             isDragging = true
                             dragValue = value
@@ -442,15 +419,12 @@ fun PlayerScreen(
 @Composable
 private fun PortraitPlayerContent(
     state: PlaybackUiState,
-    lyrics: List<LyricLine>,
-    showLyrics: Boolean,
     visualizerEnabled: Boolean,
     swipeDragState: PlayerSwipeDragState,
     displayPosition: Float,
     maxValue: Float,
     duration: Long,
     dynamicAccent: Color,
-    onSeekTo: (Long) -> Unit,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -468,51 +442,32 @@ private fun PortraitPlayerContent(
         modifier = modifier.graphicsLayer(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AnimatedContent(
-            targetState = showLyrics,
-            transitionSpec = {
-                (fadeIn(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(LeleuMotionDurations.Short, easing = LeleuEasing))) togetherWith
-                    fadeOut(tween(200, easing = LeleuEasing))
-            },
-            label = "portraitCoverOrLyrics",
+        Box(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp)
                 .aspectRatio(1f)
-                // Rasteriza capa/letras em uma textura única durante o arraste.
+                // Rasteriza a capa em uma textura única durante o arraste.
                 .graphicsLayer()
-        ) { lyricsVisible ->
-            if (lyricsVisible) {
-                SynchronizedLyricsPanel(
-                    lyrics = lyrics,
-                    positionMs = state.positionMs,
-                    onSeekTo = onSeekTo,
+        ) {
+            PlayerCoverSection(
+                albumId = state.albumId,
+                songId = state.currentSongId ?: 0L,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (visualizerEnabled) {
+                AudioVisualizer(
+                    isPlaying = state.isPlaying,
+                    enabled = visualizerEnabled,
                     isDraggingState = swipeDragState.isDragging,
-                    modifier = Modifier.fillMaxSize()
+                    barColor = dynamicAccent.takeIf { it != colors.background },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
                 )
-            } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    PlayerCoverSection(
-                        albumId = state.albumId,
-                        songId = state.currentSongId ?: 0L,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    if (visualizerEnabled) {
-                        AudioVisualizer(
-                            isPlaying = state.isPlaying,
-                            enabled = visualizerEnabled,
-                            isDraggingState = swipeDragState.isDragging,
-                            barColor = dynamicAccent.takeIf { it != colors.background },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(60.dp)
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-                    }
-                }
             }
         }
 
@@ -618,7 +573,7 @@ private fun LandscapePlayerContent(
             )
         }
 
-        // Lado direito: metadados + progresso + controles (letras apenas em retrato).
+        // Lado direito: metadados + progresso + controles.
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -713,10 +668,6 @@ private fun LandscapePlayerContent(
 private fun PlayerTopBar(
     showBackButton: Boolean,
     onBack: () -> Unit,
-    showLyricsButton: Boolean = true,
-    onLyricsClick: () -> Unit,
-    lyricsEnabled: Boolean,
-    lyricsActive: Boolean,
     onQueueClick: () -> Unit,
     queueEnabled: Boolean,
     queueActive: Boolean,
@@ -794,15 +745,6 @@ private fun PlayerTopBar(
             active = autoEqActive,
             enabled = true
         )
-        if (showLyricsButton) {
-            LeleuIconButton(
-                icon = if (lyricsActive) LeleuIcons.LyricsFilled else LeleuIcons.Lyrics,
-                contentDescription = stringResource(R.string.action_lyrics),
-                onClick = onLyricsClick,
-                active = lyricsActive,
-                enabled = lyricsEnabled
-            )
-        }
         LeleuIconButton(
             icon = if (queueActive) LeleuIcons.QueueMusicFilled else LeleuIcons.QueueMusic,
             contentDescription = stringResource(R.string.action_queue),
@@ -1452,7 +1394,7 @@ private fun extractAdaptiveAccentColor(
 /**
  * Estado isolado do swipe. [offsetY] é atualizado no pointerInput e lido somente
  * dentro de graphicsLayer; [isDragging] é observado apenas pelos componentes
- * que precisam congelar animações (visualizador e letras), nunca pelo layout raiz.
+ * que precisam congelar animações (visualizador), nunca pelo layout raiz.
  */
 private class PlayerSwipeDragState {
     val offsetY = Animatable(0f)

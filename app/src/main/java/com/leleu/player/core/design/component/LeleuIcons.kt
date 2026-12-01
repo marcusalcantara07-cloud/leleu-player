@@ -161,30 +161,6 @@ object LeleuIcons {
         outlineAlpha = 0.55f
     )
 
-    val Lyrics: ImageVector = outline(
-        "leleu_lyrics",
-        listOf(
-            "M6 3.5 H15.5 L19 7 V20.5 H6 Z",
-            "M15.5 3.5 V7 H19",
-            "M9 11 H16",
-            "M9 14.5 H16",
-            "M9 18 H13.5"
-        )
-    )
-
-    val LyricsFilled: ImageVector = duotone(
-        name = "leleu_lyrics_filled",
-        filled = listOf("M6 3.5 H15.5 L19 7 V20.5 H6 Z"),
-        outlined = listOf(
-            "M15.5 3.5 V7 H19",
-            "M9 11 H16",
-            "M9 14.5 H16",
-            "M9 18 H13.5"
-        ),
-        filledAlpha = 0.18f,
-        outlineAlpha = 1f
-    )
-
     val Speed: ImageVector = outline(
         "leleu_speed",
         listOf(
