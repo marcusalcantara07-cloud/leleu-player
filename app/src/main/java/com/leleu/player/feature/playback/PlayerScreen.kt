@@ -4,9 +4,9 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,7 +15,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +30,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,8 +62,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -177,87 +175,71 @@ fun PlayerScreen(
         val config = LocalConfiguration.current
         val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
         val showLyrics = if (isLandscape) true else showLyricsPortrait
+        val viewportHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val draggableState = rememberDraggableState { delta ->
+            coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                val next = (swipeDragState.offsetY.value + delta).coerceAtLeast(0f)
+                swipeDragState.offsetY.snapTo(next)
+            }
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = swipeDragState.offsetY.floatValue.coerceAtLeast(0f)
+                    val currentY = swipeDragState.offsetY.value.coerceAtLeast(0f)
+                    val progress = (currentY / viewportHeightPx).coerceIn(0f, 1f)
+                    translationY = currentY
+                    val scale = 1f - 0.04f * progress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - 0.15f * progress
                 }
                 .then(
-                    // Swipe-down apenas em retrato
-                    if (!isLandscape && showBackButton) {
-                        Modifier.pointerInput(showQueueSheet) {
-                            if (showQueueSheet) return@pointerInput
-                            var velocityTracker: VelocityTracker? = null
-                            detectVerticalDragGestures(
-                                onDragStart = {
-                                    velocityTracker = VelocityTracker()
-                                    swipeDragState.isDragging.value = true
-                                },
-                                onDragEnd = {
-                                    val currentY = swipeDragState.offsetY.floatValue.coerceAtLeast(0f)
-                                    val velocityY = velocityTracker?.calculateVelocity()?.y ?: 0f
-                                    velocityTracker = null
-                                    val viewportHeight = size.height.toFloat().coerceAtLeast(1f)
-                                    val dismiss = currentY >= viewportHeight * SWIPE_DISMISS_FRACTION ||
-                                        (velocityY >= swipeFlingThresholdPx &&
-                                            currentY > viewportHeight * SWIPE_FLING_MIN_FRACTION)
-                                    coroutineScope.launch {
-                                        if (dismiss) {
-                                            animate(
-                                                initialValue = currentY,
-                                                targetValue = viewportHeight,
-                                                animationSpec = tween(
-                                                    durationMillis = 180,
-                                                    easing = FastOutSlowInEasing
-                                                )
-                                            ) { value, _ ->
-                                                swipeDragState.offsetY.floatValue = value
-                                            }
-                                            swipeDragState.isDragging.value = false
-                                            (onSwipeDismiss ?: onBack)()
-                                            swipeDragState.offsetY.floatValue = 0f
-                                        } else {
-                                            animate(
-                                                initialValue = currentY,
-                                                targetValue = 0f,
-                                                animationSpec = spring(
-                                                    dampingRatio = 0.85f,
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            ) { value, _ ->
-                                                swipeDragState.offsetY.floatValue = value
-                                            }
-                                            swipeDragState.isDragging.value = false
-                                        }
-                                    }
-                                },
-                                onDragCancel = {
-                                    velocityTracker = null
-                                    coroutineScope.launch {
-                                        animate(
-                                            initialValue = swipeDragState.offsetY.floatValue,
+                    // Swipe-down apenas em retrato, conduzido por gesto (Animatable + velocity tracking)
+                    if (!isLandscape && showBackButton && !showQueueSheet) {
+                        Modifier.draggable(
+                            state = draggableState,
+                            orientation = Orientation.Vertical,
+                            startDragImmediately = false,
+                            onDragStarted = {
+                                swipeDragState.isDragging.value = true
+                                coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                    swipeDragState.offsetY.stop()
+                                }
+                            },
+                            onDragStopped = { velocity ->
+                                val currentY = swipeDragState.offsetY.value.coerceAtLeast(0f)
+                                val dismiss = currentY >= viewportHeightPx * SWIPE_DISMISS_FRACTION ||
+                                    (velocity >= swipeFlingThresholdPx &&
+                                        currentY > viewportHeightPx * SWIPE_FLING_MIN_FRACTION)
+                                coroutineScope.launch {
+                                    if (dismiss) {
+                                        swipeDragState.offsetY.animateTo(
+                                            targetValue = viewportHeightPx,
+                                            initialVelocity = velocity,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessMedium
+                                            )
+                                        )
+                                        swipeDragState.isDragging.value = false
+                                        (onSwipeDismiss ?: onBack)()
+                                        swipeDragState.offsetY.snapTo(0f)
+                                    } else {
+                                        swipeDragState.offsetY.animateTo(
                                             targetValue = 0f,
+                                            initialVelocity = velocity,
                                             animationSpec = spring(
                                                 dampingRatio = 0.85f,
                                                 stiffness = Spring.StiffnessMediumLow
                                             )
-                                        ) { value, _ ->
-                                            swipeDragState.offsetY.floatValue = value
-                                        }
+                                        )
                                         swipeDragState.isDragging.value = false
                                     }
-                                },
-                                onVerticalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    velocityTracker?.addPosition(change.uptimeMillis, change.position)
-                                    // Atualização síncrona: zero coroutine por evento de toque.
-                                    swipeDragState.offsetY.floatValue =
-                                        (swipeDragState.offsetY.floatValue + dragAmount).coerceAtLeast(0f)
                                 }
-                            )
-                        }
+                            }
+                        )
                     } else Modifier
                 )
         ) {
@@ -1367,7 +1349,7 @@ private fun extractAdaptiveAccentColor(
  * que precisam congelar animações (visualizador e letras), nunca pelo layout raiz.
  */
 private class PlayerSwipeDragState {
-    val offsetY = mutableFloatStateOf(0f)
+    val offsetY = Animatable(0f)
     val isDragging = mutableStateOf(false)
 }
 
