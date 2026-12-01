@@ -211,5 +211,27 @@ class MusicRecapCalculatorTest {
         assertEquals(emptyList<SongStatItem>(), recap.topSongs)
         assertEquals(emptyList<ArtistStatItem>(), recap.topArtists)
         assertNull(recap.favoriteTimeOfDay)
+        assertNull(recap.firstEventDate)
+    }
+
+    @Test
+    fun gateTemporalMemorias_liberaApenasAPartirDe2027OuViaFlagDebug() {
+        assertEquals(false, MemoriesGate.isMemoriesUnlocked(LocalDate.of(2026, 12, 31), forceUnlocked = false))
+        assertEquals(true, MemoriesGate.isMemoriesUnlocked(LocalDate.of(2027, 1, 1), forceUnlocked = false))
+        assertEquals(true, MemoriesGate.isMemoriesUnlocked(LocalDate.of(2026, 12, 1), forceUnlocked = true))
+    }
+
+    @Test
+    fun firstEventDate_retornaDiaDoPrimeiroPlay() {
+        val older = makeEvent(1L, "First", "Artist A", 60_000L, year = 2026, month = 3, day = 14)
+        val newer = makeEvent(2L, "Second", "Artist B", 60_000L, year = 2026, month = 11, day = 20)
+        val recap = MusicRecapCalculator.calculate(
+            events = listOf(newer, older),
+            period = RecapPeriod(isYearly = true, year = 2026),
+            currentDate = LocalDate.of(2026, 12, 1),
+            ignoreReleaseGate = true
+        )
+        assertEquals(LocalDate.of(2026, 3, 14), recap.firstEventDate)
+        assertEquals(2, recap.totalTracksPlayed)
     }
 }

@@ -1,20 +1,32 @@
 package com.leleu.player.feature.memories
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,14 +34,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,25 +56,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.leleu.player.core.design.component.CoverImage
-import com.leleu.player.core.design.component.CoverPlaceholder
-import com.leleu.player.core.design.component.LocalCoverRepository
-import com.leleu.player.core.design.component.SongCover
+import com.leleu.player.BuildConfig
+import com.leleu.player.core.design.theme.LeleuEasing
+import com.leleu.player.core.design.theme.LeleuMotionDurations
 import com.leleu.player.core.design.theme.LeleuTheme
-import com.leleu.player.data.cover.CoverSize
 import com.leleu.player.data.history.ListeningHistoryStore
 import com.leleu.player.domain.model.ListeningEvent
 import com.leleu.player.domain.recap.MusicRecap
 import com.leleu.player.domain.recap.MusicRecapCalculator
 import com.leleu.player.domain.recap.RecapPeriod
-import com.leleu.player.domain.recap.TimeOfDaySlot
+import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private const val TOTAL_STORY_SLIDES = 6
+private const val RECAP_YEAR = 2026
 
 @Composable
 fun MemoriesScreen(
@@ -75,26 +93,43 @@ fun MemoriesScreen(
     val historyStore = remember { ListeningHistoryStore.get(context) }
 
     var events by remember { mutableStateOf<List<ListeningEvent>?>(null) }
-    var isYearly by rememberSaveable { mutableStateOf(false) }
-
-    val currentYear = remember(currentDate) { currentDate.year }
-    val currentMonth = remember(currentDate) { currentDate.monthValue }
-
-    var selectedYear by rememberSaveable { mutableIntStateOf(currentYear) }
-    var selectedMonth by rememberSaveable { mutableIntStateOf(currentMonth) }
+    var consentAccepted by rememberSaveable { mutableStateOf(false) }
+    var currentSlide by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         events = historyStore.getAllEvents()
     }
 
     val loadedEvents = events
+    if (loadedEvents == null) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(colors.background),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = colors.accent)
+        }
+        return
+    }
+
+    val recap = remember(loadedEvents, currentDate) {
+        MusicRecapCalculator.calculate(
+            events = loadedEvents,
+            period = RecapPeriod(isYearly = true, year = RECAP_YEAR),
+            currentDate = currentDate,
+            ignoreReleaseGate = BuildConfig.FORCE_MEMORIES_UNLOCKED
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.backgroundDeep)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
-        // Barra Superior
+        // Barra superior
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -109,570 +144,482 @@ fun MemoriesScreen(
                 )
             }
             Spacer(Modifier.width(4.dp))
-            Column {
-                Text(
-                    text = "Memórias Musicais",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = "Seu recap 100% privado e salvo no aparelho",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textMuted
-                )
-            }
-        }
-
-        if (loadedEvents == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.accent)
-            }
-            return@Column
-        }
-
-        val availableMonths = remember(loadedEvents, currentDate) {
-            MusicRecapCalculator.availableMonths(loadedEvents, currentDate)
-        }
-        val availableYears = remember(loadedEvents, currentDate) {
-            MusicRecapCalculator.availableYears(loadedEvents, currentDate)
-        }
-
-        // Seleciona sempre um período já encerrado; o mês corrente em aberto
-        // nunca é usado como padrão enquanto não chega o dia 1º do mês seguinte.
-        val defaultMonth = availableMonths.firstOrNull()
-        val selectedMonthIsAvailable = availableMonths.any {
-            it.first == selectedYear && it.second == selectedMonth
-        }
-        val effectiveYear = when {
-            isYearly -> if (selectedYear in availableYears) {
-                selectedYear
-            } else {
-                availableYears.firstOrNull() ?: currentYear
-            }
-
-            selectedMonthIsAvailable -> selectedYear
-            else -> defaultMonth?.first ?: currentYear
-        }
-        val effectiveMonth = when {
-            isYearly -> 1
-            selectedMonthIsAvailable -> selectedMonth
-            else -> defaultMonth?.second ?: currentMonth
-        }
-
-        val recap = remember(loadedEvents, isYearly, effectiveYear, effectiveMonth, currentDate) {
-            MusicRecapCalculator.calculate(
-                events = loadedEvents,
-                period = RecapPeriod(
-                    isYearly = isYearly,
-                    year = effectiveYear,
-                    month = effectiveMonth
-                ),
-                currentDate = currentDate
+            Text(
+                text = "Memórias $RECAP_YEAR",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp)
-        ) {
-            // Seletor de Tipo (Mensal / Anual)
-            Row(
+        if (recap.totalTracksPlayed <= 0) {
+            MemoriesEmptyState(
+                onBack = onBack,
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surfaceElevated)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
+            )
+            return@Column
+        }
+
+        if (!consentAccepted) {
+            MemoriesConsentStep(
+                onContinue = { consentAccepted = true },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+            return@Column
+        }
+
+        // Indicadores de progresso estilo Stories
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (index in 0 until TOTAL_STORY_SLIDES) {
+                val filled = index <= currentSlide
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (!isYearly) colors.accent else Color.Transparent)
-                        .clickable { isYearly = false }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Mensal",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (!isYearly) colors.background else colors.textMuted
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isYearly) colors.accent else Color.Transparent)
-                        .clickable { isYearly = true }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Anual",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (isYearly) colors.background else colors.textMuted
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // Seletor de Período (apenas meses ou anos já encerrados)
-            if (!isYearly) {
-                if (availableMonths.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        availableMonths.forEach { (year, month) ->
-                            val isSelected = effectiveYear == year && effectiveMonth == month
-                            val monthName = getMonthName(month)
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) colors.surfaceElevated else colors.surface)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isSelected) colors.accent else colors.outline.copy(alpha = 0.3f),
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable {
-                                        selectedYear = year
-                                        selectedMonth = month
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "$monthName $year",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    ),
-                                    color = if (isSelected) colors.accent else colors.textPrimary
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                if (availableYears.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        availableYears.forEach { year ->
-                            val isSelected = effectiveYear == year
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) colors.surfaceElevated else colors.surface)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isSelected) colors.accent else colors.outline.copy(alpha = 0.3f),
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable { selectedYear = year }
-                                    .padding(horizontal = 16.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "$year",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    ),
-                                    color = if (isSelected) colors.accent else colors.textPrimary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            val hasReleasedPeriods = if (isYearly) {
-                availableYears.isNotEmpty()
-            } else {
-                availableMonths.isNotEmpty()
-            }
-
-            // Estado Vazio Amigável ou Aguardando Fechamento do Período
-            if (!hasReleasedPeriods || recap.totalTracksPlayed == 0) {
-                val nextMonthDate = currentDate.withDayOfMonth(1).plusMonths(1)
-                val nextMonthName = getMonthName(nextMonthDate.monthValue)
-                val unlockMessage = if (!hasReleasedPeriods) {
-                    if (isYearly) {
-                        "Seu primeiro resumo anual ficará disponível em 1º de Janeiro de ${currentDate.year + 1}."
-                    } else {
-                        val yearSuffix = if (nextMonthDate.year != currentDate.year) {
-                            " de ${nextMonthDate.year}"
-                        } else {
-                            ""
-                        }
-                        "Seu primeiro resumo mensal ficará disponível em 1º de $nextMonthName$yearSuffix."
-                    }
-                } else {
-                    "Ouça algumas músicas para montar suas Memórias Musicais"
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(colors.surfaceElevated)
-                        .border(1.dp, colors.outline.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        .padding(vertical = 36.dp, horizontal = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(colors.surface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (!hasReleasedPeriods) Icons.Default.DateRange else Icons.Default.MusicNote,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = unlockMessage,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                        if (!hasReleasedPeriods) {
-                            Spacer(Modifier.height(8.dp))
-                            val activeCountText = if (loadedEvents.isNotEmpty()) {
-                                "Coleta ativa em segundo plano • ${loadedEvents.size} reproduções registradas"
-                            } else {
-                                "Coleta ativa em segundo plano. Continue ouvindo suas músicas!"
-                            }
-                            Text(
-                                text = activeCountText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textMuted,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-                return@Column
-            }
-
-            // Cards de Métricas Gerais
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(16.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "Tempo Total",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textMuted
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${recap.totalMinutesListened} min",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                            color = colors.accent
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(16.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "Faixas Tocadas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textMuted
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${recap.totalTracksPlayed}",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                            color = colors.textPrimary
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // Card: Sua Música Destaque
-            recap.topFeaturedSong?.let { topSong ->
-                Text(
-                    text = "Sua Música Destaque",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .height(4.dp)
+                        .clip(CircleShape)
                         .background(
-                            Brush.linearGradient(
-                                listOf(colors.surfaceElevated, colors.surface)
-                            )
+                            if (filled) colors.accent else colors.outline.copy(alpha = 0.35f)
                         )
-                        .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CoverImage(
-                        albumId = 0L,
-                        songId = topSong.songId,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                        size = CoverSize.THUMB
+                        .clickable { currentSlide = index }
+                )
+            }
+        }
+
+        // Área navegável dos slides (toque esquerda = voltar, direita = avançar)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(currentSlide) {
+                    detectTapGestures { offset ->
+                        if (offset.x < size.width * 0.30f) {
+                            if (currentSlide > 0) currentSlide--
+                        } else {
+                            if (currentSlide < TOTAL_STORY_SLIDES - 1) currentSlide++
+                        }
+                    }
+                }
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            AnimatedContent(
+                targetState = currentSlide,
+                transitionSpec = {
+                    val forward = targetState >= initialState
+                    (fadeIn(tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) +
+                        slideInHorizontally(
+                            tween(LeleuMotionDurations.Medium, easing = LeleuEasing)
+                        ) { if (forward) it / 4 else -it / 4 }) togetherWith
+                        (fadeOut(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                            slideOutHorizontally(
+                                tween(LeleuMotionDurations.Short, easing = LeleuEasing)
+                            ) { if (forward) -it / 4 else it / 4 })
+                },
+                label = "memoriesStorySlide",
+                modifier = Modifier.fillMaxSize()
+            ) { slideIndex ->
+                when (slideIndex) {
+                    0 -> StoryMinutesSlide(recap = recap)
+                    1 -> StoryTracksSlide(recap = recap)
+                    2 -> StoryTopArtistsSlide(recap = recap)
+                    3 -> StoryTopSongsSlide(recap = recap)
+                    4 -> StoryStartDateSlide(recap = recap)
+                    else -> StoryFinalCardSlide(
+                        recap = recap,
+                        onShare = { MemoriesCardRenderer.saveAndShare(context, recap, RECAP_YEAR) }
                     )
-
-                    Spacer(Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = topSong.title,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = topSong.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Tocada ${topSong.playCount}x neste período",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent
-                        )
-                    }
                 }
+            }
+        }
 
-                Spacer(Modifier.height(22.dp))
+        // Controles inferiores de navegação
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = { if (currentSlide > 0) currentSlide-- },
+                enabled = currentSlide > 0
+            ) {
+                Text("Anterior")
             }
 
-            // Card: Top 5 Músicas com barras proporcionais
-            if (recap.topSongs.isNotEmpty()) {
-                Text(
-                    text = "Top 5 Músicas",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Spacer(Modifier.height(10.dp))
+            Text(
+                text = "${currentSlide + 1} / $TOTAL_STORY_SLIDES",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textMuted
+            )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            if (currentSlide < TOTAL_STORY_SLIDES - 1) {
+                Button(
+                    onClick = { currentSlide++ },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    recap.topSongs.forEachIndexed { index, song ->
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "#${index + 1}  ${song.title}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "${song.playCount}x",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.textMuted
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            // Barra proporcional usando MaterialTheme.colorScheme.primary
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(colors.outline.copy(alpha = 0.25f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(song.fraction.coerceIn(0.05f, 1f))
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(MaterialTheme.colorScheme.primary)
-                                )
-                            }
-                        }
-                    }
+                    Text("Próximo")
                 }
-
-                Spacer(Modifier.height(22.dp))
-            }
-
-            // Card: Top 5 Artistas com barras proporcionais
-            if (recap.topArtists.isNotEmpty()) {
-                Text(
-                    text = "Top 5 Artistas",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Spacer(Modifier.height(10.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            } else {
+                Button(
+                    onClick = { MemoriesCardRenderer.saveAndShare(context, recap, RECAP_YEAR) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF32B78C))
                 ) {
-                    recap.topArtists.forEachIndexed { index, artist ->
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "#${index + 1}  ${artist.artist}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "${artist.playCount}x",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.textMuted
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            // Barra proporcional usando MaterialTheme.colorScheme.primary
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(colors.outline.copy(alpha = 0.25f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(artist.fraction.coerceIn(0.05f, 1f))
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(MaterialTheme.colorScheme.primary)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(22.dp))
-            }
-
-            // Card: Período Favorito do Dia
-            recap.favoriteTimeOfDay?.let { favTime ->
-                Text(
-                    text = "Momento Favorito",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceElevated)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.WbSunny,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = "${favTime.label} (${favTime.periodDescription})",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            text = "A maior parte das suas músicas toca neste horário.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = Color(0xFF0D1114)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Compartilhar", color = Color(0xFF0D1114), fontWeight = FontWeight.Bold)
                 }
             }
-
-            Spacer(Modifier.height(32.dp))
         }
     }
 }
 
-private fun getMonthName(month: Int): String = when (month) {
-    1 -> "Janeiro"
-    2 -> "Fevereiro"
-    3 -> "Março"
-    4 -> "Abril"
-    5 -> "Maio"
-    6 -> "Junho"
-    7 -> "Julho"
-    8 -> "Agosto"
-    9 -> "Setembro"
-    10 -> "Outubro"
-    11 -> "Novembro"
-    12 -> "Dezembro"
-    else -> "Mês $month"
+@Composable
+private fun MemoriesConsentStep(
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Column(
+        modifier = modifier.padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Memórias $RECAP_YEAR",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Relatório gerado localmente no seu aparelho; nenhum dado sai do celular",
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onContinue,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+            modifier = Modifier.height(48.dp)
+        ) {
+            Text(
+                text = "Continuar",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemoriesEmptyState(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    Column(
+        modifier = modifier.padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Ainda não há histórico suficiente para montar suas Memórias $RECAP_YEAR.",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Continue ouvindo suas músicas no aparelho e volte mais tarde.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(onClick = onBack) {
+            Text("Voltar")
+        }
+    }
+}
+
+@Composable
+private fun StoryCardContainer(
+    gradientColors: List<Color>,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(gradientColors))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun StoryMinutesSlide(recap: MusicRecap) {
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("pt", "BR")) }
+    StoryCardContainer(listOf(Color(0xFF143D33), Color(0xFF0A161A))) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = "SEU TEMPO DE MÚSICA",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFF32B78C)
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = fmt.format(recap.totalMinutesListened),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 64.sp
+                ),
+                color = Color.White
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "minutos ouvidos em $RECAP_YEAR",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun StoryTracksSlide(recap: MusicRecap) {
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("pt", "BR")) }
+    StoryCardContainer(listOf(Color(0xFF112C4E), Color(0xFF0A111D))) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = "FAIXAS REPRODUZIDAS",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFF4FA3FF)
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = fmt.format(recap.totalTracksPlayed),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 64.sp
+                ),
+                color = Color.White
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "músicas tocadas ao longo do ano",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun StoryTopArtistsSlide(recap: MusicRecap) {
+    val artists = recap.topArtists.take(5)
+    StoryCardContainer(listOf(Color(0xFF281D46), Color(0xFF0E0D18))) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "TOP 5 ARTISTAS",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFFB39DFF)
+            )
+            if (artists.isEmpty()) {
+                Text(
+                    text = "Sem artistas identificados ainda.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
+            } else {
+                artists.forEachIndexed { idx, artist ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "#${idx + 1}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (idx == 0) Color(0xFFFF6B5B) else Color(0xFFB39DFF),
+                            modifier = Modifier.width(38.dp)
+                        )
+                        Text(
+                            text = artist.artist,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${artist.playCount}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryTopSongsSlide(recap: MusicRecap) {
+    val songs = recap.topSongs.take(5)
+    StoryCardContainer(listOf(Color(0xFF3E1C28), Color(0xFF140C12))) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "TOP 5 MÚSICAS",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFFFF8A9E)
+            )
+            if (songs.isEmpty()) {
+                Text(
+                    text = "Sem músicas suficientes ainda.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
+            } else {
+                songs.forEachIndexed { idx, song ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "#${idx + 1}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (idx == 0) Color(0xFFFF6B5B) else Color(0xFFFF8A9E),
+                            modifier = Modifier.width(38.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = song.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (song.artist.isNotBlank()) {
+                                Text(
+                                    text = song.artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.7f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${song.playCount}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryStartDateSlide(recap: MusicRecap) {
+    val formattedDate = remember(recap.firstEventDate) {
+        recap.firstEventDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "--/--/----"
+    }
+    StoryCardContainer(listOf(Color(0xFF1F3B2C), Color(0xFF0B1410))) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = "ONDE TUDO COMEÇOU",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFF6CE09E)
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = formattedDate,
+                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = Color.White
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "foi o dia em que você deu o primeiro play no Leleu Player",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun StoryFinalCardSlide(
+    recap: MusicRecap,
+    onShare: () -> Unit
+) {
+    val cardBitmap = remember(recap) {
+        MemoriesCardRenderer.renderBitmap(recap, RECAP_YEAR).asImageBitmap()
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            bitmap = cardBitmap,
+            contentDescription = "Card Memórias $RECAP_YEAR",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxHeight()
+                .aspectRatio(9f / 16f)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onShare
+                )
+        )
+    }
 }

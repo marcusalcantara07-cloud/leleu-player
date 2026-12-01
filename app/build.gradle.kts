@@ -13,9 +13,13 @@ android {
         targetSdk = 37
         versionCode = 19
         versionName = "0.9.8"
+        buildConfigField("boolean", "FORCE_MEMORIES_UNLOCKED", "false")
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "FORCE_MEMORIES_UNLOCKED", "true")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

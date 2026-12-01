@@ -1,7 +1,9 @@
 package com.leleu.player.domain.recap
 
 import com.leleu.player.domain.model.ListeningEvent
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
 
 data class RecapPeriod(
@@ -41,6 +43,7 @@ data class MusicRecap(
     val topSongs: List<SongStatItem>,
     val topArtists: List<ArtistStatItem>,
     val favoriteTimeOfDay: TimeOfDaySlot?,
+    val firstEventDate: LocalDate? = null,
     val availableMonths: List<Pair<Int, Int>> = emptyList(), // Pair(ano, mês 1..12)
     val availableYears: List<Int> = emptyList()
 )
@@ -104,15 +107,19 @@ object MusicRecapCalculator {
     fun calculate(
         events: List<ListeningEvent>,
         period: RecapPeriod,
-        currentDate: LocalDate = LocalDate.now()
+        currentDate: LocalDate = LocalDate.now(),
+        ignoreReleaseGate: Boolean = false
     ): MusicRecap {
         val calendar = Calendar.getInstance()
 
         // Identifica meses e anos já encerrados presentes no histórico geral
         val monthsSet = availableMonths(events, currentDate)
         val yearsSet = availableYears(events, currentDate)
+        val firstEventDate = events.minOfOrNull { it.timestampMs }?.let { minTs ->
+            Instant.ofEpochMilli(minTs).atZone(ZoneId.systemDefault()).toLocalDate()
+        }
 
-        val isPeriodReleased = if (period.isYearly) {
+        val isPeriodReleased = ignoreReleaseGate || if (period.isYearly) {
             isYearReleased(period.year, currentDate)
         } else {
             isMonthReleased(period.year, period.month, currentDate)
@@ -142,6 +149,7 @@ object MusicRecapCalculator {
                 topSongs = emptyList(),
                 topArtists = emptyList(),
                 favoriteTimeOfDay = null,
+                firstEventDate = firstEventDate,
                 availableMonths = monthsSet,
                 availableYears = yearsSet
             )
@@ -223,6 +231,7 @@ object MusicRecapCalculator {
             topSongs = topSongs,
             topArtists = topArtists,
             favoriteTimeOfDay = favoriteTimeOfDay,
+            firstEventDate = firstEventDate,
             availableMonths = monthsSet,
             availableYears = yearsSet
         )

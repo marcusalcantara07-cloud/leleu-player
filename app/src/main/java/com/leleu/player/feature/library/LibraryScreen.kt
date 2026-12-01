@@ -313,19 +313,21 @@ fun LibraryScreen(
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceElevated)
-                                .border(1.dp, colors.outline.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable(onClick = onOpenMemories)
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "📊 Memórias",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.textPrimary
-                            )
+                        if (com.leleu.player.domain.recap.MemoriesGate.isMemoriesUnlocked()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surfaceElevated)
+                                    .border(1.dp, colors.outline.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onOpenMemories)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "📊 Memórias",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                            }
                         }
                     }
 

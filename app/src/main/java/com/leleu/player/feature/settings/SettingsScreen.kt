@@ -240,15 +240,17 @@ fun SettingsScreen(
                     }
                 }
             )
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                color = colors.outline.copy(alpha = 0.55f)
-            )
-            SettingRow(
-                icon = LeleuIcons.MusicNote,
-                titleRes = R.string.settings_memories_view_title,
-                onClick = onOpenMemories
-            )
+            if (com.leleu.player.domain.recap.MemoriesGate.isMemoriesUnlocked()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = colors.outline.copy(alpha = 0.55f)
+                )
+                SettingRow(
+                    icon = LeleuIcons.MusicNote,
+                    titleRes = R.string.settings_memories_view_title,
+                    onClick = onOpenMemories
+                )
+            }
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 color = colors.outline.copy(alpha = 0.55f)
@@ -293,6 +295,15 @@ fun SettingsScreen(
             color = colors.textSecondary,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = "Relatório gerado localmente no seu aparelho; nenhum dado sai do celular.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
             modifier = Modifier.padding(horizontal = 24.dp)
         )
 
