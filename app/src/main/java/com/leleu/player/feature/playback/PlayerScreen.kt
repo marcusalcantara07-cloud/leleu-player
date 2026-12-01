@@ -182,7 +182,7 @@ fun PlayerScreen(
     ) {
         val config = LocalConfiguration.current
         val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
-        val showLyrics = if (isLandscape) true else showLyricsPortrait
+        val showLyrics = if (isLandscape) false else showLyricsPortrait
         val viewportHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val draggableState = rememberDraggableState { delta ->
             coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
@@ -286,12 +286,9 @@ fun PlayerScreen(
                 if (isLandscape) {
                     LandscapePlayerContent(
                         state = state,
-                        lyrics = currentLyrics,
-                        swipeDragState = swipeDragState,
                         displayPosition = displayPosition,
                         maxValue = maxValue,
                         duration = duration,
-                        onSeekTo = viewModel::seekTo,
                         onValueChange = { value ->
                             isDragging = true
                             dragValue = value
@@ -524,12 +521,9 @@ private fun PortraitPlayerContent(
 @Composable
 private fun LandscapePlayerContent(
     state: PlaybackUiState,
-    lyrics: List<LyricLine>,
-    swipeDragState: PlayerSwipeDragState,
     displayPosition: Float,
     maxValue: Float,
     duration: Long,
-    onSeekTo: (Long) -> Unit,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -545,108 +539,32 @@ private fun LandscapePlayerContent(
     Row(
         modifier = modifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Lado esquerdo: vinil + controles compactos.
-        Column(
+        // Lado esquerdo: vinil em destaque ocupando a altura disponível.
+        Box(
             modifier = Modifier
-                .weight(0.85f)
+                .weight(0.9f)
                 .fillMaxHeight()
-                .graphicsLayer(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(8.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                SpinningVinylCover(
-                    albumId = state.albumId,
-                    songId = state.currentSongId ?: 0L,
-                    isPlaying = state.isPlaying,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                PlayerProgressSection(
-                    displayPosition = displayPosition,
-                    maxValue = maxValue,
-                    duration = duration,
-                    enabled = duration > 0L,
-                    onValueChange = onValueChange,
-                    onValueChangeFinished = onValueChangeFinished,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                PlayerTransportControls(
-                    isPlaying = state.isPlaying,
-                    isBuffering = state.isBuffering,
-                    hasPrevious = state.hasPrevious,
-                    hasNext = state.hasNext,
-                    shuffleEnabled = state.shuffleEnabled,
-                    repeatMode = state.repeatMode,
-                    onToggleShuffle = onToggleShuffle,
-                    onPrevious = onPrevious,
-                    onTogglePlay = onTogglePlay,
-                    onNext = onNext,
-                    onCycleRepeat = onCycleRepeat,
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.surfaceGlass.copy(alpha = 0.85f))
-                            .border(1.dp, colors.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onOpenSpeedSheet)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = LeleuIcons.SpeedFilled,
-                            contentDescription = stringResource(R.string.player_speed),
-                            tint = colors.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = PlaybackSpeeds.label(state.speed),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
-                        )
-                    }
-
-                    if (state.queue.isNotEmpty()) {
-                        Spacer(Modifier.width(6.dp))
-                        LeleuIconButton(
-                            icon = LeleuIcons.QueueMusic,
-                            contentDescription = stringResource(R.string.action_queue),
-                            onClick = onQueueClick
-                        )
-                    }
-                }
-            }
+            SpinningVinylCover(
+                albumId = state.albumId,
+                songId = state.currentSongId ?: 0L,
+                isPlaying = state.isPlaying,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        // Lado direito: metadados + MESMO painel de letras sincronizadas do retrato,
-        // sempre visível em paisagem.
+        // Lado direito: metadados + progresso + controles (letras apenas em retrato).
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .graphicsLayer()
+                .graphicsLayer(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             PlayerMetadata(
                 title = state.title.ifBlank { stringResource(R.string.player_empty_title) },
@@ -657,18 +575,75 @@ private fun LandscapePlayerContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(12.dp))
 
-            SynchronizedLyricsPanel(
-                lyrics = lyrics,
-                positionMs = state.positionMs,
-                onSeekTo = onSeekTo,
-                snapToCurrentOnMount = true,
-                isDraggingState = swipeDragState.isDragging,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+            PlayerProgressSection(
+                displayPosition = displayPosition,
+                maxValue = maxValue,
+                duration = duration,
+                enabled = duration > 0L,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(Modifier.height(4.dp))
+
+            PlayerTransportControls(
+                isPlaying = state.isPlaying,
+                isBuffering = state.isBuffering,
+                hasPrevious = state.hasPrevious,
+                hasNext = state.hasNext,
+                shuffleEnabled = state.shuffleEnabled,
+                repeatMode = state.repeatMode,
+                onToggleShuffle = onToggleShuffle,
+                onPrevious = onPrevious,
+                onTogglePlay = onTogglePlay,
+                onNext = onNext,
+                onCycleRepeat = onCycleRepeat,
+                compact = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceGlass.copy(alpha = 0.85f))
+                        .border(1.dp, colors.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenSpeedSheet)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = LeleuIcons.SpeedFilled,
+                        contentDescription = stringResource(R.string.player_speed),
+                        tint = colors.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = PlaybackSpeeds.label(state.speed),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                }
+
+                if (state.queue.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    LeleuIconButton(
+                        icon = LeleuIcons.QueueMusic,
+                        contentDescription = stringResource(R.string.action_queue),
+                        onClick = onQueueClick
+                    )
+                }
+            }
         }
     }
 }
