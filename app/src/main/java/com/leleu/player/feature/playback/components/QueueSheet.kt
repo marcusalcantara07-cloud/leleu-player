@@ -94,13 +94,15 @@ fun QueueSheet(
                 ShuffleModeButton(
                     enabled = shuffleEnabled,
                     onClick = onToggleShuffle,
-                    size = 40.dp
+                    width = 50.dp,
+                    height = 48.dp
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
                 RepeatModeButton(
                     repeatMode = repeatMode,
                     onClick = onCycleRepeat,
-                    size = 40.dp
+                    width = 50.dp,
+                    height = 48.dp
                 )
             }
 

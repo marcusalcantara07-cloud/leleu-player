@@ -1076,10 +1076,12 @@ private fun PlayerTransportControls(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val modeWidth = if (compact) 50.dp else 56.dp
         ShuffleModeButton(
             enabled = shuffleEnabled,
             onClick = onToggleShuffle,
-            size = if (compact) 38.dp else 44.dp
+            width = modeWidth,
+            height = 48.dp
         )
 
         SkipButton(
@@ -1108,7 +1110,8 @@ private fun PlayerTransportControls(
         RepeatModeButton(
             repeatMode = repeatMode,
             onClick = onCycleRepeat,
-            size = if (compact) 38.dp else 44.dp
+            width = modeWidth,
+            height = 48.dp
         )
     }
 }
