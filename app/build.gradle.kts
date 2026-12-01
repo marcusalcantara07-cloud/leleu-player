@@ -11,8 +11,8 @@ android {
         applicationId = "com.leleu.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "0.9.8"
+        versionCode = 20
+        versionName = "0.9.9"
         buildConfigField("boolean", "FORCE_MEMORIES_UNLOCKED", "false")
     }
 
