@@ -167,6 +167,11 @@
     <string name="player_speed">Speed</string>
     <string name="player_speed_sheet_title">Playback speed</string>
     <string name="player_speed_preserves_pitch">Pitch is preserved at all speeds.</string>
+    <string name="volume_boost_title">Volume booster</string>
+    <string name="volume_boost_value">Volume %d%%</string>
+    <string name="volume_boost_warning">high volume may distort audio</string>
+    <string name="volume_boost_decrease">Decrease 10%</string>
+    <string name="volume_boost_increase">Increase 10%</string>
     <string name="player_queue_title">Playback queue</string>
     <string name="player_queue_now">Playing now</string>
     <string name="player_empty_title">Nothing playing</string>

@@ -167,6 +167,11 @@
     <string name="player_speed">Velocidad</string>
     <string name="player_speed_sheet_title">Velocidad de reproducción</string>
     <string name="player_speed_preserves_pitch">El tono se conserva en todas las velocidades.</string>
+    <string name="volume_boost_title">Amplificador de volumen</string>
+    <string name="volume_boost_value">Volumen %d%%</string>
+    <string name="volume_boost_warning">el volumen alto puede distorsionar el audio</string>
+    <string name="volume_boost_decrease">Disminuir 10%</string>
+    <string name="volume_boost_increase">Aumentar 10%</string>
     <string name="player_queue_title">Cola de reproducción</string>
     <string name="player_queue_now">Sonando ahora</string>
     <string name="player_empty_title">Nada sonando</string>

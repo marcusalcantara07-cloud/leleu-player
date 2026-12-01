@@ -104,6 +104,11 @@ import com.leleu.player.feature.playback.components.RepeatModeButton
 import com.leleu.player.feature.playback.components.ShuffleModeButton
 import com.leleu.player.feature.playback.components.SpeedSheet
 import com.leleu.player.feature.playback.components.SpinningVinylCover
+import com.leleu.player.feature.playback.components.VolumeBoostSheet
+import com.leleu.player.domain.audio.VolumeBoostController
+import com.leleu.player.domain.audio.VolumeBoostMath
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import com.leleu.player.playback.PlaybackSpeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,9 +139,12 @@ fun PlayerScreen(
 
     val eqController = remember(context) { com.leleu.player.domain.equalizer.EqualizerController.get(context) }
     val eqState by eqController.uiState.collectAsStateWithLifecycle()
+    val volumeBoostController = remember(context) { VolumeBoostController.get(context) }
+    val volumeBoostState by volumeBoostController.uiState.collectAsStateWithLifecycle()
 
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
+    var showVolumeBoostSheet by rememberSaveable { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
@@ -179,7 +187,7 @@ fun PlayerScreen(
         val config = LocalConfiguration.current
         val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE || (maxWidth > maxHeight)
         val effectiveViewportHeightPx = (viewportHeightPx ?: with(density) { maxHeight.toPx() }).coerceAtLeast(1f)
-        val canSwipeDismiss = !isLandscape && showBackButton && !showQueueSheet && !showSpeedSheet
+        val canSwipeDismiss = !isLandscape && showBackButton && !showQueueSheet && !showSpeedSheet && !showVolumeBoostSheet
 
         val settleSheet: (Float) -> Unit = { velocityY ->
             val currentY = activeOffsetY.value.coerceAtLeast(0f)
@@ -316,7 +324,10 @@ fun PlayerScreen(
                         eqState.isAutoEqEnabled -> "Auto-EQ ativo • Perfil: ${eqState.appliedProfile.displayName}"
                         else -> "Auto-EQ desligado • toque para ativar"
                     },
-                    autoEqActive = eqState.isAutoEqEnabled && eqState.isSupported
+                    autoEqActive = eqState.isAutoEqEnabled && eqState.isSupported,
+                    showVolumeBoostButton = volumeBoostState.isSupported,
+                    volumeBoostActive = volumeBoostState.percent > VolumeBoostMath.MIN_PERCENT,
+                    onVolumeBoostClick = { showVolumeBoostSheet = true }
                 )
 
                 if (!state.hasTrack) {
@@ -412,6 +423,14 @@ fun PlayerScreen(
                 showQueueSheet = false
             },
             onDismiss = { showQueueSheet = false }
+        )
+    }
+
+    if (showVolumeBoostSheet && volumeBoostState.isSupported) {
+        VolumeBoostSheet(
+            percent = volumeBoostState.percent,
+            onPercentChange = volumeBoostController::setPercent,
+            onDismiss = { showVolumeBoostSheet = false }
         )
     }
 }
@@ -674,6 +693,9 @@ private fun PlayerTopBar(
     onEqualizerClick: () -> Unit,
     autoEqLabel: String? = null,
     autoEqActive: Boolean = false,
+    showVolumeBoostButton: Boolean = true,
+    volumeBoostActive: Boolean = false,
+    onVolumeBoostClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LeleuTheme.colors
@@ -745,6 +767,15 @@ private fun PlayerTopBar(
             active = autoEqActive,
             enabled = true
         )
+        if (showVolumeBoostButton) {
+            LeleuIconButton(
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = stringResource(R.string.volume_boost_title),
+                onClick = onVolumeBoostClick,
+                active = volumeBoostActive,
+                enabled = true
+            )
+        }
         LeleuIconButton(
             icon = if (queueActive) LeleuIcons.QueueMusicFilled else LeleuIcons.QueueMusic,
             contentDescription = stringResource(R.string.action_queue),

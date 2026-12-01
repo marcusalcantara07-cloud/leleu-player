@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.leleu.player.domain.audio.VolumeBoostMath
 
 private val Context.playerSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "leleu_player_settings"
@@ -22,7 +23,8 @@ data class PlayerFeatureSettings(
     val listeningHistoryEnabled: Boolean = true,
     val autoEqEnabled: Boolean = false,
     val manualEqPreset: String = "Flat",
-    val manualEqBands: String = ""
+    val manualEqBands: String = "",
+    val volumeBoostPercent: Int = VolumeBoostMath.DEFAULT_PERCENT
 )
 
 class PlayerSettingsPreferences private constructor(private val context: Context) {
@@ -34,13 +36,17 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         val autoEq = prefs[KEY_AUTO_EQ_ENABLED] ?: false
         val manualPreset = prefs[KEY_MANUAL_EQ_PRESET] ?: "Flat"
         val manualBands = prefs[KEY_MANUAL_EQ_BANDS] ?: ""
+        val volumeBoost = VolumeBoostMath.clampPercent(
+            prefs[KEY_VOLUME_BOOST_PERCENT] ?: VolumeBoostMath.DEFAULT_PERCENT
+        )
         PlayerFeatureSettings(
             crossfadeSeconds = crossfade,
             visualizerEnabled = visualizer,
             listeningHistoryEnabled = history,
             autoEqEnabled = autoEq,
             manualEqPreset = manualPreset,
-            manualEqBands = manualBands
+            manualEqBands = manualBands,
+            volumeBoostPercent = volumeBoost
         )
     }
 
@@ -81,6 +87,13 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         }
     }
 
+    suspend fun setVolumeBoostPercent(percent: Int) {
+        val clamped = VolumeBoostMath.clampPercent(percent)
+        context.playerSettingsDataStore.edit { prefs ->
+            prefs[KEY_VOLUME_BOOST_PERCENT] = clamped
+        }
+    }
+
     companion object {
         val CROSSFADE_OPTIONS = listOf(0, 2, 4, 6, 8)
         private val KEY_CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
@@ -89,6 +102,7 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         private val KEY_AUTO_EQ_ENABLED = booleanPreferencesKey("auto_eq_enabled")
         private val KEY_MANUAL_EQ_PRESET = stringPreferencesKey("manual_eq_preset")
         private val KEY_MANUAL_EQ_BANDS = stringPreferencesKey("manual_eq_bands")
+        private val KEY_VOLUME_BOOST_PERCENT = intPreferencesKey("volume_boost_percent")
 
         @Volatile
         private var instance: PlayerSettingsPreferences? = null

@@ -509,6 +509,7 @@ class PlaybackService : MediaSessionService() {
     private fun publishAudioSessionId(audioSessionId: Int) {
         if (audioSessionId > 0) {
             com.leleu.player.domain.equalizer.EqualizerController.get(this).attachSession(audioSessionId)
+            com.leleu.player.domain.audio.VolumeBoostController.get(this).attachSession(audioSessionId)
         }
         if (!::mediaSession.isInitialized) return
         val extras = Bundle().apply {
@@ -572,6 +573,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         tracker.onMediaItemTransition()
         AudioVisualizerBridge.clear()
+        com.leleu.player.domain.audio.VolumeBoostController.get(this).release()
         crossfadeJob?.cancel()
         scope.cancel()
         mediaSession.release()
