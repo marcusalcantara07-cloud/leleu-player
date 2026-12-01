@@ -33,6 +33,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.leleu.player.MainActivity
 import com.leleu.player.R
+import com.leleu.player.core.locale.LocaleHelper
 import com.leleu.player.data.PlayCountStore
 import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverRepository
@@ -57,6 +58,10 @@ import kotlinx.coroutines.launch
  * A [MediaSession] publica os controles na notificação e na tela de bloqueio.
  */
 class PlaybackService : MediaSessionService() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.localizedContext(newBase))
+    }
 
     private lateinit var activePlayer: ExoPlayer
     private var standbyPlayer: ExoPlayer? = null

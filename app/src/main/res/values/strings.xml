@@ -123,6 +123,16 @@
     <string name="settings_visualizer_subtitle">Exibe ondas reativas no player durante a reprodução</string>
     <string name="settings_visualizer_permission_denied">Permissão de áudio necessária para exibir o visualizador de música.</string>
     <string name="settings_equalizer_title">Equalizador e Auto-EQ</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_sheet_title">Idioma do aplicativo</string>
+    <string name="language_portuguese_br">Português (Brasil)</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
+    <string name="settings_autoeq_title">Auto-EQ inteligente</string>
+    <string name="settings_autoeq_unsupported">Indisponível neste dispositivo/saída</string>
+    <string name="settings_autoeq_active">Ativo • Perfil: %s</string>
+    <string name="settings_autoeq_off">Desativado • Ajuste automático por faixa</string>
+    <string name="settings_local_report_note">Relatório gerado localmente no seu aparelho; nenhum dado sai do celular.</string>
     <string name="settings_section_memories">Memórias Musicais e Privacidade</string>
     <string name="settings_memories_toggle_title">Memórias Musicais (Recap mensal e anual)</string>
     <string name="settings_memories_toggle_subtitle">Registra histórico local 100% offline para os recaps. Nenhum dado sai do seu aparelho.</string>

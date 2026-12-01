@@ -21,6 +21,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LeleuPlayer"
+        android:localeConfig="@xml/locales_config"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="33">
 
@@ -70,6 +71,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/leleu_widget_info" />
         </receiver>
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

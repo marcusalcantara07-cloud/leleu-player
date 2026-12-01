@@ -22,6 +22,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.leleu.player.MainActivity
 import com.leleu.player.R
+import com.leleu.player.core.locale.LocaleHelper
 import com.leleu.player.data.cover.CoverRepository
 import com.leleu.player.data.cover.CoverSize
 import com.leleu.player.playback.PlaybackPreferences
@@ -170,6 +171,28 @@ class LeleuWidgetProvider : AppWidgetProvider() {
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        fun refreshAll(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(appContext, LeleuWidgetProvider::class.java)
+            )
+            if (ids.isEmpty()) return
+            val prefs = PlaybackPreferences(appContext)
+            scope.launch {
+                updateWidgetIds(
+                    context = appContext,
+                    manager = manager,
+                    appWidgetIds = ids,
+                    songId = prefs.lastSongId.takeIf { it > 0L },
+                    albumId = prefs.lastAlbumId,
+                    title = prefs.lastTitle,
+                    artist = prefs.lastArtist,
+                    isPlaying = false
+                )
+            }
+        }
+
         fun syncFromPlayer(context: Context, player: Player) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
@@ -218,11 +241,12 @@ class LeleuWidgetProvider : AppWidgetProvider() {
                 null
             }
 
-            val displayTitle = title.ifBlank { context.getString(R.string.player_empty_title) }
+            val localizedContext = LocaleHelper.localizedContext(context)
+            val displayTitle = title.ifBlank { localizedContext.getString(R.string.player_empty_title) }
             val displayArtist = if (songId != null && songId > 0L) {
-                artist.ifBlank { context.getString(R.string.unknown_artist) }
+                artist.ifBlank { localizedContext.getString(R.string.unknown_artist) }
             } else {
-                context.getString(R.string.widget_tap_to_open)
+                localizedContext.getString(R.string.widget_tap_to_open)
             }
 
             for (appWidgetId in appWidgetIds) {
@@ -246,7 +270,7 @@ class LeleuWidgetProvider : AppWidgetProvider() {
                     )
                     setContentDescription(
                         R.id.widget_play_pause,
-                        context.getString(if (isPlaying) R.string.action_pause else R.string.action_play)
+                        localizedContext.getString(if (isPlaying) R.string.action_pause else R.string.action_play)
                     )
                     setViewVisibility(
                         R.id.widget_prev,

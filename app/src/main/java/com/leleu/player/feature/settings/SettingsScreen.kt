@@ -82,6 +82,10 @@ import com.leleu.player.core.design.component.LeleuIcons
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Language
+import com.leleu.player.core.locale.AppLanguage
+import com.leleu.player.core.locale.LocaleHelper
 
 @Composable
 fun SettingsScreen(
@@ -95,6 +99,7 @@ fun SettingsScreen(
     val playbackState by playbackViewModel.uiState.collectAsStateWithLifecycle()
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
     var showCrossfadeSheet by rememberSaveable { mutableStateOf(false) }
+    var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
     var showDisableMemoriesDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
 
@@ -164,6 +169,16 @@ fun SettingsScreen(
                     coroutineScope.launch { themePreferences.setThemePalette(palette) }
                 }
             )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                color = colors.outline.copy(alpha = 0.55f)
+            )
+            SettingRow(
+                icon = Icons.Rounded.Language,
+                titleRes = R.string.settings_language_title,
+                value = stringResource(LocaleHelper.currentLanguage().labelRes),
+                onClick = { showLanguageSheet = true }
+            )
         }
 
         SettingsSection(titleRes = R.string.settings_section_playback) {
@@ -211,13 +226,13 @@ fun SettingsScreen(
             }
             val eqState by eqController.uiState.collectAsStateWithLifecycle()
             val autoEqSubtitle = when {
-                !eqState.isSupported -> "Indisponível neste dispositivo/saída"
-                eqState.isAutoEqEnabled -> "Ativo • Perfil: ${eqState.appliedProfile.displayName}"
-                else -> "Desativado • Ajuste automático por faixa"
+                !eqState.isSupported -> stringResource(R.string.settings_autoeq_unsupported)
+                eqState.isAutoEqEnabled -> stringResource(R.string.settings_autoeq_active, eqState.appliedProfile.displayName)
+                else -> stringResource(R.string.settings_autoeq_off)
             }
             SwitchSettingRow(
                 icon = LeleuIcons.GraphicEq,
-                titleText = "Auto-EQ inteligente",
+                titleText = stringResource(R.string.settings_autoeq_title),
                 subtitleText = autoEqSubtitle,
                 checked = eqState.isAutoEqEnabled,
                 onCheckedChange = { enabled -> eqController.setAutoEqEnabled(enabled) }
@@ -301,7 +316,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "Relatório gerado localmente no seu aparelho; nenhum dado sai do celular.",
+            text = stringResource(R.string.settings_local_report_note),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
             modifier = Modifier.padding(horizontal = 24.dp)
@@ -339,6 +354,17 @@ fun SettingsScreen(
                 showCrossfadeSheet = false
             },
             onDismiss = { showCrossfadeSheet = false }
+        )
+    }
+
+    if (showLanguageSheet) {
+        LanguageSheet(
+            selected = LocaleHelper.currentLanguage(),
+            onSelect = { language ->
+                showLanguageSheet = false
+                LocaleHelper.setLanguage(context, language)
+            },
+            onDismiss = { showLanguageSheet = false }
         )
     }
 
@@ -937,6 +963,77 @@ private fun CrossfadeSheet(
                 ) {
                     Text(
                         text = label,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) colors.accent else colors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = LeleuIcons.CheckFilled,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageSheet(
+    selected: AppLanguage,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LeleuTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surface,
+        contentColor = colors.textPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_language_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary
+            )
+            Spacer(Modifier.height(16.dp))
+
+            AppLanguage.entries.forEach { language ->
+                val isSelected = language == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isSelected) colors.accent.copy(alpha = 0.14f)
+                            else colors.surfaceElevated.copy(alpha = 0.5f)
+                        )
+                        .border(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) colors.accent else colors.outline,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onSelect(language) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(language.labelRes),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
