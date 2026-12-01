@@ -32,6 +32,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.leleu.player.R
+import com.leleu.player.core.design.theme.LeleuEasing
+import com.leleu.player.core.design.theme.LeleuMotionDurations
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.feature.library.LibraryScreen
 import com.leleu.player.feature.playback.PlaybackViewModel
@@ -175,18 +177,18 @@ fun LeleuNavHost(
             composable(
                 route = LeleuDestinations.Player,
                 enterTransition = {
-                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 14 }
+                    fadeIn(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                        slideInVertically(tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) { it / 6 }
                 },
                 exitTransition = {
-                    fadeOut(tween(140))
+                    fadeOut(tween(LeleuMotionDurations.Short, easing = LeleuEasing))
                 },
                 popExitTransition = {
                     if (skipPlayerExitTransition) {
                         ExitTransition.None
                     } else {
-                        fadeOut(tween(140)) +
-                            slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 14 }
+                        fadeOut(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                            slideOutVertically(tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) { it / 6 }
                     }
                 }
             ) {

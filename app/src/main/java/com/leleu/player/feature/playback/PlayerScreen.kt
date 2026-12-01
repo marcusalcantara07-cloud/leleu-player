@@ -7,10 +7,15 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +24,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,6 +86,8 @@ import com.leleu.player.core.design.component.CoverImage
 import com.leleu.player.core.design.component.LeleuIconButton
 import com.leleu.player.core.design.component.LeleuLogo
 import com.leleu.player.core.design.component.LocalCoverRepository
+import com.leleu.player.core.design.theme.LeleuEasing
+import com.leleu.player.core.design.theme.LeleuMotionDurations
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverSize
@@ -404,7 +412,11 @@ private fun PortraitPlayerContent(
     ) {
         AnimatedContent(
             targetState = showLyrics,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+            transitionSpec = {
+                (fadeIn(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(LeleuMotionDurations.Short, easing = LeleuEasing))) togetherWith
+                    fadeOut(tween(200, easing = LeleuEasing))
+            },
             label = "portraitCoverOrLyrics",
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -818,13 +830,25 @@ private fun PlayerCoverSection(
                     spotColor = colors.accent.copy(alpha = 0.22f)
                 )
         )
-        key(songId) {
+        AnimatedContent(
+            targetState = songId,
+            transitionSpec = {
+                (fadeIn(tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) +
+                    scaleIn(initialScale = 0.92f, animationSpec = tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) +
+                    slideInHorizontally(tween(LeleuMotionDurations.Medium, easing = LeleuEasing)) { it / 10 }) togetherWith
+                    (fadeOut(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                        scaleOut(targetScale = 0.95f, animationSpec = tween(LeleuMotionDurations.Short, easing = LeleuEasing)) +
+                        slideOutHorizontally(tween(LeleuMotionDurations.Short, easing = LeleuEasing)) { -it / 10 })
+            },
+            label = "trackCoverTransition",
+            modifier = Modifier.matchParentSize()
+        ) { targetSongId ->
             CoverImage(
                 albumId = albumId,
-                songId = songId,
+                songId = targetSongId,
                 size = CoverSize.LARGE,
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxSize()
                     .clip(coverShape)
                     .border(
                         width = 1.5.dp,
@@ -871,7 +895,7 @@ private fun PlayerMetadata(
         Text(
             text = artist,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.accent,
+            color = colors.textPrimary.copy(alpha = 0.70f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1063,9 +1087,22 @@ private fun PlayPauseButton(
 ) {
     val colors = LeleuTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "playPausePressScale"
+    )
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .shadow(
                 elevation = 20.dp,
                 shape = CircleShape,
@@ -1097,12 +1134,23 @@ private fun PlayPauseButton(
                 modifier = Modifier.size(size * 0.35f)
             )
         } else {
-            Icon(
-                imageVector = if (isPlaying) LeleuIcons.PauseFilled else LeleuIcons.PlayArrowFilled,
-                contentDescription = null,
-                tint = colors.onAccent,
-                modifier = Modifier.size(size * 0.50f)
-            )
+            AnimatedContent(
+                targetState = isPlaying,
+                transitionSpec = {
+                    (fadeIn(tween(180, easing = LeleuEasing)) +
+                        scaleIn(initialScale = 0.75f, animationSpec = tween(180, easing = LeleuEasing))) togetherWith
+                        (fadeOut(tween(140, easing = LeleuEasing)) +
+                            scaleOut(targetScale = 0.75f, animationSpec = tween(140, easing = LeleuEasing)))
+                },
+                label = "playPauseIconMorph"
+            ) { playing ->
+                Icon(
+                    imageVector = if (playing) LeleuIcons.PauseFilled else LeleuIcons.PlayArrowFilled,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(size * 0.50f)
+                )
+            }
         }
     }
 }
@@ -1117,13 +1165,32 @@ private fun SkipButton(
     size: androidx.compose.ui.unit.Dp = 60.dp
 ) {
     val colors = LeleuTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.90f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "skipPressScale"
+    )
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(CircleShape)
             .background(colors.surface.copy(alpha = 0.6f))
             .border(1.dp, colors.outline.copy(alpha = 0.5f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
