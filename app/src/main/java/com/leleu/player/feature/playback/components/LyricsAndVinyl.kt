@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +41,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -210,78 +212,86 @@ fun SpinningVinylCover(
         }
     }
 
-    Box(
-        modifier = modifier.aspectRatio(1f),
+    BoxWithConstraints(
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
+        val side = minOf(maxWidth, maxHeight)
         Box(
             modifier = Modifier
-                // Pequena margem para o braço descansar fora do disco no modo
-                // pausado, como em uma vitrola real.
-                .fillMaxSize(0.84f)
-                .graphicsLayer { rotationZ = rotationDegrees }
-                .shadow(
-                    elevation = 24.dp,
-                    shape = CircleShape,
-                    ambientColor = colors.accent.copy(alpha = 0.25f),
-                    spotColor = colors.accent.copy(alpha = 0.30f)
-                )
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF1D222B),
-                            Color(0xFF0B0E14),
-                            Color(0xFF171C24),
-                            Color(0xFF07090D)
-                        )
-                    )
-                )
-                .border(2.dp, colors.accent.copy(alpha = 0.40f), CircleShape),
+                .size(side)
+                .clipToBounds(),
             contentAlignment = Alignment.Center
         ) {
-            // Sulcos sutis do disco de vinil
-            Canvas(Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val maxR = size.minDimension / 2f
-                listOf(0.58f, 0.68f, 0.78f, 0.88f, 0.94f).forEach { fraction ->
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.06f),
-                        radius = maxR * fraction,
-                        center = center,
-                        style = Stroke(width = 1.dp.toPx())
+            Box(
+                modifier = Modifier
+                    // Pequena margem para o braço descansar fora do disco no modo
+                    // pausado, como em uma vitrola real.
+                    .fillMaxSize(0.84f)
+                    .graphicsLayer { rotationZ = rotationDegrees }
+                    .shadow(
+                        elevation = 24.dp,
+                        shape = CircleShape,
+                        ambientColor = colors.accent.copy(alpha = 0.25f),
+                        spotColor = colors.accent.copy(alpha = 0.30f)
+                    )
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF1D222B),
+                                Color(0xFF0B0E14),
+                                Color(0xFF171C24),
+                                Color(0xFF07090D)
+                            )
+                        )
+                    )
+                    .border(2.dp, colors.accent.copy(alpha = 0.40f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                // Sulcos sutis do disco de vinil
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val maxR = size.minDimension / 2f
+                    listOf(0.58f, 0.68f, 0.78f, 0.88f, 0.94f).forEach { fraction ->
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.06f),
+                            radius = maxR * fraction,
+                            center = center,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+
+                // Capa central do álbum
+                key(songId) {
+                    CoverImage(
+                        albumId = albumId,
+                        songId = songId,
+                        size = CoverSize.LARGE,
+                        modifier = Modifier
+                            .fillMaxSize(0.54f)
+                            .clip(CircleShape)
+                            .border(2.dp, colors.outlineStrong, CircleShape),
+                        shape = CircleShape
                     )
                 }
-            }
 
-            // Capa central do álbum
-            key(songId) {
-                CoverImage(
-                    albumId = albumId,
-                    songId = songId,
-                    size = CoverSize.LARGE,
+                // Pino central do vinil
+                Box(
                     modifier = Modifier
-                        .fillMaxSize(0.54f)
+                        .size(16.dp)
                         .clip(CircleShape)
-                        .border(2.dp, colors.outlineStrong, CircleShape),
-                    shape = CircleShape
+                        .background(colors.backgroundDeep)
+                        .border(2.dp, colors.accent.copy(alpha = 0.7f), CircleShape)
                 )
             }
 
-            // Pino central do vinil
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(colors.backgroundDeep)
-                    .border(2.dp, colors.accent.copy(alpha = 0.7f), CircleShape)
+            TurntableTonearm(
+                isPlaying = isPlaying,
+                modifier = Modifier.matchParentSize()
             )
         }
-
-        TurntableTonearm(
-            isPlaying = isPlaying,
-            modifier = Modifier.matchParentSize()
-        )
     }
 }
 

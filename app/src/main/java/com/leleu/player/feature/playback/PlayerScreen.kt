@@ -264,14 +264,13 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(playerBg)
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
+                    .background(playerBg),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 PlayerTopBar(
                     showBackButton = showBackButton,
                     onBack = onBack,
+                    showLyricsButton = !isLandscape,
                     onLyricsClick = {
                         if (!isLandscape) showLyricsPortrait = !showLyricsPortrait
                     },
@@ -684,6 +683,7 @@ private fun LandscapePlayerContent(
 private fun PlayerTopBar(
     showBackButton: Boolean,
     onBack: () -> Unit,
+    showLyricsButton: Boolean = true,
     onLyricsClick: () -> Unit,
     lyricsEnabled: Boolean,
     lyricsActive: Boolean,
@@ -764,13 +764,15 @@ private fun PlayerTopBar(
             active = autoEqActive,
             enabled = true
         )
-        LeleuIconButton(
-            icon = if (lyricsActive) LeleuIcons.LyricsFilled else LeleuIcons.Lyrics,
-            contentDescription = stringResource(R.string.action_lyrics),
-            onClick = onLyricsClick,
-            active = lyricsActive,
-            enabled = lyricsEnabled
-        )
+        if (showLyricsButton) {
+            LeleuIconButton(
+                icon = if (lyricsActive) LeleuIcons.LyricsFilled else LeleuIcons.Lyrics,
+                contentDescription = stringResource(R.string.action_lyrics),
+                onClick = onLyricsClick,
+                active = lyricsActive,
+                enabled = lyricsEnabled
+            )
+        }
         LeleuIconButton(
             icon = if (queueActive) LeleuIcons.QueueMusicFilled else LeleuIcons.QueueMusic,
             contentDescription = stringResource(R.string.action_queue),
