@@ -24,7 +24,21 @@ processador Sonic do ExoPlayer.
 metade da duração foi realmente ouvida. Pausa, buffering, seek e avanço manual
 não somam; o máximo é uma contagem por sessão de reprodução.
 
-A aba Playlists permanece vazia de propósito: nenhum dado fictício é exibido.
+**Playlists locais:** a aba Playlists traz "Músicas curtidas" e as playlists
+criadas no aparelho, com capa da galeria (recorte quadrado) ou automática,
+seleção múltipla de músicas, reprodução na ordem ou aleatória e edição completa.
+Tudo fica no armazenamento privado do app; excluir uma playlist nunca apaga os
+arquivos de áudio do aparelho.
+
+**Volume integrado (estilo Lark Player):** com a tela do player aberta, as teclas
+físicas de volume controlam o volume do sistema **e** o amplificador (100%–300%)
+de forma contínua, sem abrir o overlay do sistema. Um overlay compacto
+("Volume 85% • Boost 150%") aparece com `LeleuEasing` e some sozinho em ~2s.
+Subir eleva primeiro o `STREAM_MUSIC`; em 100% do sistema, sobe o boost. Descer
+reduz o boost primeiro; em 100%, volta a reduzir o volume do sistema. O overlay
+também é acionável por toque (área de metadados e ícone de volume) e acompanha
+mudanças externas de volume via `AUDIO_VOLUME_CHANGED_ACTION`. O sheet completo
+de 100%–300% continua disponível no toque longo do ícone de volume.
 
 ## Requisitos
 
@@ -47,6 +61,7 @@ Cópias para teste ficam em `versoes\`:
 |---|---|---|
 | 0.2.0 | `versoes\leleu-player-v0.2.0.apk` | 2 |
 | 0.3.0 | `versoes\leleu-player-v0.3.0.apk` | 3 |
+| 0.9.11 | `versoes\leleu-player-v0.9.11.apk` | 22 |
 
 ## Stack
 
@@ -145,9 +160,12 @@ filtro/agrupamento/ordenação e o custo de cada capa decodificada.
   nova faixa, tocar a mesma faixa de novo e sem `mediaId`.
 - `LibraryDerivationTest`: 500 e 1000 músicas simuladas (nenhuma inserida na
   biblioteca real), busca, todas as ordenações, agrupamento e uso da contagem.
+- `VolumeBoostMathTest`: ganho em mB, limites 100%–300% e aviso de distorção.
+- `VolumeKeyControllerTest`: transição volume↔boost das teclas físicas — sistema
+  em 100% → boost sobe; boost em 100% → sistema desce; varreduras completas de
+  subida e descida; rótulo "Volume 85% • Boost 150%".
 
-Resultado da última execução: **23 testes, 0 falhas, 0 erros**. A derivação de
-500 músicas levou 2 ms e a de 1000 levou 8 ms nesta máquina.
+Resultado da última execução (0.9.11): **92 testes, 0 falhas, 0 erros**.
 
 Verificações de build: `assembleDebug` OK, `lintDebug` com **0 erros e 5 avisos**
 (apenas versões mais novas de bibliotecas disponíveis, que exigem compileSdk
@@ -183,8 +201,9 @@ inglês basta criar `res/values-en/strings.xml`.
 - Tema padrão **Music Listen** (inspirado em pôster de show): fundo azul
   cobalto `#0B1240`, azul elétrico `#5B7CFF`, vermelho `#FF3D4F` e tipografia
   creme `#F2E6C9`. Também disponíveis: Padrão Leleu (`#0B1426` + ciano
-  `#00E5FF`), Dourado, Azul, Verde, Laranja, Rosa, Roxo e Dinâmica (Android 12+),
-  além dos modos escuro, claro e sistema.
+  `#00E5FF`), Dourado, Azul, Verde, Laranja, Rosa, Roxo, Boruto (neon magenta
+  `#FF2E88` + ciano `#7DE8F5` sobre plum escuro) e Dinâmica (Android 12+), além
+  dos modos escuro, claro e sistema.
 - Capas reais vêm dos metadados dos arquivos; sem capa, o placeholder da
   identidade visual assume, com o mesmo formato.
 - Efeitos estáticos (sem blur nem animação contínua) para poupar bateria e RAM.
