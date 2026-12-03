@@ -111,6 +111,7 @@
     <string name="settings_palette_orange">Laranja</string>
     <string name="settings_palette_pink">Rosa</string>
     <string name="settings_palette_purple">Roxo</string>
+    <string name="settings_palette_boruto">Boruto</string>
     <string name="settings_palette_dynamic">Dinâmica (Sistema)</string>
     <string name="settings_section_playback">Reprodução</string>
     <string name="settings_speed_title">Velocidade de reprodução</string>
@@ -177,6 +178,13 @@
     <string name="volume_boost_warning">volume alto pode distorcer o áudio</string>
     <string name="volume_boost_decrease">Diminuir 10%</string>
     <string name="volume_boost_increase">Aumentar 10%</string>
+
+    <!-- Overlay compacto de volume (teclas físicas) -->
+    <string name="volume_overlay_system_value">Volume %d%%</string>
+    <string name="volume_overlay_boost_value">Boost %d%%</string>
+    <string name="volume_overlay_combined_value">Volume %1$d%% • Boost %2$d%%</string>
+    <string name="volume_overlay_description">Volume %1$d%%, boost %2$d%%. Ajuste com as teclas de volume do aparelho.</string>
+    <string name="volume_open_overlay">Abrir controle de volume</string>
     <string name="player_queue_title">Fila de reprodução</string>
     <string name="player_queue_now">Tocando agora</string>
     <string name="player_empty_title">Nada tocando</string>

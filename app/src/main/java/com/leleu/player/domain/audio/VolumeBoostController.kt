@@ -36,6 +36,7 @@ class VolumeBoostController private constructor(context: Context) {
     private var currentSessionId: Int = 0
     private var supportChecked: Boolean = false
     private var hardwareSupported: Boolean = true
+    private var observer: ((percent: Int, isSupported: Boolean) -> Unit)? = null
 
     private val _uiState = MutableStateFlow(VolumeBoostUiState())
     val uiState: StateFlow<VolumeBoostUiState> = _uiState.asStateFlow()
@@ -46,6 +47,7 @@ class VolumeBoostController private constructor(context: Context) {
                 val clamped = VolumeBoostMath.clampPercent(settings.volumeBoostPercent)
                 _uiState.value = _uiState.value.copy(percent = clamped)
                 applyCurrentGain()
+                notifyListener()
             }
         }
     }
@@ -55,9 +57,26 @@ class VolumeBoostController private constructor(context: Context) {
         if (_uiState.value.percent == clamped) return
         _uiState.value = _uiState.value.copy(percent = clamped)
         applyCurrentGain()
+        notifyListener()
         scope.launch {
             prefs.setVolumeBoostPercent(clamped)
         }
+    }
+
+    /**
+     * Observa o percentual atual por callback `(percent, isSupported)`.
+     * Usado pelo overlay compacto de volume para refletir o boost em tempo real.
+     */
+    fun bind(listener: (percent: Int, isSupported: Boolean) -> Unit) {
+        observer = listener
+        listener(_uiState.value.percent, _uiState.value.isSupported)
+        scope.launch {
+            uiState.collect { state -> listener(state.percent, state.isSupported) }
+        }
+    }
+
+    private fun notifyListener() {
+        observer?.invoke(_uiState.value.percent, _uiState.value.isSupported)
     }
 
     /**

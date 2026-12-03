@@ -2,7 +2,9 @@ package com.leleu.player.feature.playback
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -21,6 +23,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -50,6 +54,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -66,6 +71,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,6 +80,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -99,18 +110,21 @@ import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverSize
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.feature.playback.components.AudioVisualizer
+import com.leleu.player.feature.playback.components.CompactVolumeOverlay
 import com.leleu.player.feature.playback.components.QueueSheet
 import com.leleu.player.feature.playback.components.RepeatModeButton
 import com.leleu.player.feature.playback.components.ShuffleModeButton
 import com.leleu.player.feature.playback.components.SpeedSheet
 import com.leleu.player.feature.playback.components.SpinningVinylCover
 import com.leleu.player.feature.playback.components.VolumeBoostSheet
+import com.leleu.player.domain.audio.PlayerVolumeController
 import com.leleu.player.domain.audio.VolumeBoostController
 import com.leleu.player.domain.audio.VolumeBoostMath
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import com.leleu.player.playback.PlaybackSpeeds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.leleu.player.core.design.component.LeleuIcons
@@ -142,17 +156,46 @@ fun PlayerScreen(
     val volumeBoostController = remember(context) { VolumeBoostController.get(context) }
     val volumeBoostState by volumeBoostController.uiState.collectAsStateWithLifecycle()
 
+    val volumeController = remember(context) { PlayerVolumeController.get(context) }
+    val volumeOverlayState by volumeController.overlayState.collectAsStateWithLifecycle()
+
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
     var showVolumeBoostSheet by rememberSaveable { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
+    // Teclas físicas de volume: só são capturadas enquanto a tela do player está aberta.
+    DisposableEffect(volumeController) {
+        volumeController.startObserving()
+        onDispose { volumeController.stopObserving() }
+    }
+
+    LaunchedEffect(state.audioSessionId) {
+        if (state.audioSessionId > 0) {
+            volumeController.attachSession(state.audioSessionId)
+        }
+    }
+
+    // O overlay compacto some sozinho após ~2s sem interação.
+    LaunchedEffect(volumeOverlayState.isVisible, volumeOverlayState.systemVolume, volumeOverlayState.boostPercent) {
+        if (!volumeOverlayState.isVisible) return@LaunchedEffect
+        delay(VOLUME_OVERLAY_AUTO_HIDE_MS)
+        volumeController.hideOverlay()
+    }
+
     // O deslocamento do swipe é escrito de forma síncrona e lido apenas no graphicsLayer.
     // Nenhuma recomposição acontece por delta de toque.
     val swipeDragState = remember { PlayerSwipeDragState() }
     val activeOffsetY = externalOffsetY ?: swipeDragState.offsetY
     val dismissVelocityThresholdPx = with(density) { 1200.dp.toPx() }
+
+    val playerFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        // Garante que as teclas de volume caiam no onPreviewKeyEvent do painel do player.
+        runCatching { playerFocusRequester.requestFocus() }
+    }
 
     LaunchedEffect(state.currentSongId) {
         isDragging = false
@@ -285,6 +328,17 @@ fun PlayerScreen(
                 .graphicsLayer {
                     translationY = activeOffsetY.value.coerceAtLeast(0f)
                 }
+                // Teclas físicas de volume: interceptadas apenas aqui, com o player aberto.
+                .focusable()
+                .focusRequester(playerFocusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key.keyCode.toInt()) {
+                        KeyEvent.KEYCODE_VOLUME_UP -> volumeController.onVolumeKey(isIncrease = true)
+                        KeyEvent.KEYCODE_VOLUME_DOWN -> volumeController.onVolumeKey(isIncrease = false)
+                        else -> false
+                    }
+                }
                 .then(
                     if (canSwipeDismiss) {
                         Modifier
@@ -327,7 +381,8 @@ fun PlayerScreen(
                     autoEqActive = eqState.isAutoEqEnabled && eqState.isSupported,
                     showVolumeBoostButton = volumeBoostState.isSupported,
                     volumeBoostActive = volumeBoostState.percent > VolumeBoostMath.MIN_PERCENT,
-                    onVolumeBoostClick = { showVolumeBoostSheet = true }
+                    onVolumeBoostClick = { volumeController.showOverlay() },
+                    onVolumeBoostLongClick = { showVolumeBoostSheet = true }
                 )
 
                 if (!state.hasTrack) {
@@ -356,6 +411,7 @@ fun PlayerScreen(
                         onCycleRepeat = viewModel::cycleRepeatMode,
                         onOpenSpeedSheet = { showSpeedSheet = true },
                         onQueueClick = { showQueueSheet = true },
+                        onOpenVolumeOverlay = { volumeController.showOverlay() },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -386,12 +442,28 @@ fun PlayerScreen(
                         onSelectSpeed = viewModel::setSpeed,
                         onOpenSpeedSheet = { showSpeedSheet = true },
                         onQueueClick = { showQueueSheet = true },
+                        onOpenVolumeOverlay = { volumeController.showOverlay() },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     )
                 }
             }
+        }
+
+        // Overlay compacto de volume (estilo Lark Player): teclas físicas e toque na área de volume.
+        AnimatedVisibility(
+            visible = volumeOverlayState.isVisible,
+            enter = fadeIn(tween(LeleuMotionDurations.Short, easing = LeleuEasing)),
+            exit = fadeOut(tween(LeleuMotionDurations.Short, easing = LeleuEasing)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 72.dp)
+        ) {
+            CompactVolumeOverlay(
+                state = volumeOverlayState,
+                onBoostChange = volumeController::setBoostPercent
+            )
         }
     }
 
@@ -454,6 +526,7 @@ private fun PortraitPlayerContent(
     onSelectSpeed: (Float) -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onQueueClick: () -> Unit,
+    onOpenVolumeOverlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LeleuTheme.colors
@@ -501,6 +574,8 @@ private fun PortraitPlayerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp)
+                // Toque na área do player reabre o overlay compacto de volume (acessibilidade).
+                .clickable(onClick = onOpenVolumeOverlay)
         )
 
         Spacer(Modifier.height(12.dp))
@@ -568,6 +643,7 @@ private fun LandscapePlayerContent(
     onCycleRepeat: () -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onQueueClick: () -> Unit,
+    onOpenVolumeOverlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LeleuTheme.colors
@@ -607,7 +683,9 @@ private fun LandscapePlayerContent(
                 album = state.album.takeIf { it.isNotBlank() && it != state.title },
                 isBuffering = state.isBuffering,
                 hasError = state.error,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenVolumeOverlay)
             )
 
             Spacer(Modifier.height(12.dp))
@@ -696,6 +774,7 @@ private fun PlayerTopBar(
     showVolumeBoostButton: Boolean = true,
     volumeBoostActive: Boolean = false,
     onVolumeBoostClick: () -> Unit = {},
+    onVolumeBoostLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LeleuTheme.colors
@@ -768,13 +847,34 @@ private fun PlayerTopBar(
             enabled = true
         )
         if (showVolumeBoostButton) {
-            LeleuIconButton(
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = stringResource(R.string.volume_boost_title),
-                onClick = onVolumeBoostClick,
-                active = volumeBoostActive,
-                enabled = true
-            )
+            val volumeShape = RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(volumeShape)
+                    .background(
+                        if (volumeBoostActive) colors.accent.copy(alpha = 0.12f) else Color.Transparent
+                    )
+                    .then(
+                        if (volumeBoostActive) {
+                            Modifier.border(1.dp, colors.accent.copy(alpha = 0.35f), volumeShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .combinedClickable(
+                        onClick = onVolumeBoostClick,
+                        onLongClick = onVolumeBoostLongClick
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = stringResource(R.string.volume_open_overlay),
+                    tint = if (volumeBoostActive) colors.accent else colors.textSecondary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
         }
         LeleuIconButton(
             icon = if (queueActive) LeleuIcons.QueueMusicFilled else LeleuIcons.QueueMusic,
@@ -1433,3 +1533,6 @@ private class PlayerSwipeDragState {
 }
 
 private const val SWIPE_DISMISS_FRACTION = 0.40f
+
+/** Tempo sem interação até o overlay compacto de volume desaparecer (~2s). */
+private const val VOLUME_OVERLAY_AUTO_HIDE_MS = 2000L

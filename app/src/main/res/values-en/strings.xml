@@ -109,6 +109,7 @@
     <string name="settings_palette_orange">Orange</string>
     <string name="settings_palette_pink">Pink</string>
     <string name="settings_palette_purple">Purple</string>
+    <string name="settings_palette_boruto">Boruto</string>
     <string name="settings_palette_dynamic">Dynamic (System)</string>
     <string name="settings_section_playback">Playback</string>
     <string name="settings_speed_title">Playback speed</string>
@@ -172,6 +173,13 @@
     <string name="volume_boost_warning">high volume may distort audio</string>
     <string name="volume_boost_decrease">Decrease 10%</string>
     <string name="volume_boost_increase">Increase 10%</string>
+
+    <!-- Compact volume overlay (hardware keys) -->
+    <string name="volume_overlay_system_value">Volume %d%%</string>
+    <string name="volume_overlay_boost_value">Boost %d%%</string>
+    <string name="volume_overlay_combined_value">Volume %1$d%% • Boost %2$d%%</string>
+    <string name="volume_overlay_description">Volume %1$d%%, boost %2$d%%. Adjust using your device volume keys.</string>
+    <string name="volume_open_overlay">Open volume control</string>
     <string name="player_queue_title">Playback queue</string>
     <string name="player_queue_now">Playing now</string>
     <string name="player_empty_title">Nothing playing</string>
