@@ -176,7 +176,7 @@ fun SettingsScreen(
             SettingRow(
                 icon = Icons.Rounded.Language,
                 titleRes = R.string.settings_language_title,
-                value = stringResource(LocaleHelper.currentLanguage().labelRes),
+                value = stringResource(LocaleHelper.currentLanguage(context).labelRes),
                 onClick = { showLanguageSheet = true }
             )
         }
@@ -359,7 +359,7 @@ fun SettingsScreen(
 
     if (showLanguageSheet) {
         LanguageSheet(
-            selected = LocaleHelper.currentLanguage(),
+            selected = LocaleHelper.currentLanguage(context),
             onSelect = { language ->
                 showLanguageSheet = false
                 LocaleHelper.setLanguage(context, language)
