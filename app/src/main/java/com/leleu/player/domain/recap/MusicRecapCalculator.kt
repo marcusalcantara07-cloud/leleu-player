@@ -1,5 +1,6 @@
 package com.leleu.player.domain.recap
 
+import com.leleu.player.domain.artist.ArtistAliasResolver
 import com.leleu.player.domain.model.ListeningEvent
 import com.leleu.player.domain.model.TrackSnapshot
 import java.time.Instant
@@ -144,7 +145,8 @@ object MusicRecapCalculator {
         events: List<ListeningEvent>,
         period: RecapPeriod,
         currentDate: LocalDate = LocalDate.now(),
-        ignoreReleaseGate: Boolean = false
+        ignoreReleaseGate: Boolean = false,
+        artistAliases: Map<String, String> = emptyMap()
     ): MusicRecap {
         val calendar = Calendar.getInstance()
 
@@ -203,7 +205,7 @@ object MusicRecapCalculator {
                 SongStatItem(
                     songId = songId,
                     title = snapshot.title,
-                    artist = snapshot.artist,
+                    artist = ArtistAliasResolver.resolveDisplayString(snapshot.artist, artistAliases),
                     album = snapshot.album,
                     playCount = songEvents.size,
                     totalPlayedMs = songEvents.sumOf { it.playedDurationMs },
@@ -221,19 +223,23 @@ object MusicRecapCalculator {
         }
         val topFeatured = topSongs.firstOrNull()
 
-        // Agrupamento por artista (também a partir do snapshot)
-        val artistsGrouped = filtered
-            .map { it.resolveSnapshot().artist }
-            .filter { it.isNotBlank() && it != "Desconhecido" }
-            .groupingBy { it }
-            .eachCount()
-            .map { (artist, count) ->
+        // Agrupamento por artista (também a partir do snapshot, aplicando aliases na exibição)
+        val artistAggregates = LinkedHashMap<String, Pair<String, MutableList<ListeningEvent>>>()
+        for (e in filtered) {
+            val rawArtist = e.resolveSnapshot().artist
+            if (rawArtist.isBlank() || rawArtist == "Desconhecido") continue
+            val resolved = ArtistAliasResolver.resolve(rawArtist, artistAliases)
+            if (resolved.isBlank() || resolved == "Desconhecido") continue
+            val key = ArtistAliasResolver.normalizeKey(resolved)
+            val bucket = artistAggregates.getOrPut(key) { resolved to mutableListOf() }
+            bucket.second.add(e)
+        }
+        val artistsGrouped = artistAggregates.values
+            .map { (displayName, artistEvents) ->
                 ArtistStatItem(
-                    artist = artist,
-                    playCount = count,
-                    totalPlayedMs = filtered
-                        .filter { it.resolveSnapshot().artist == artist }
-                        .sumOf { it.playedDurationMs },
+                    artist = displayName,
+                    playCount = artistEvents.size,
+                    totalPlayedMs = artistEvents.sumOf { it.playedDurationMs },
                     fraction = 1f
                 )
             }

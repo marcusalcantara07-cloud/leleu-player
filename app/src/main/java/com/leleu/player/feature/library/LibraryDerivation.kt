@@ -1,6 +1,7 @@
 package com.leleu.player.feature.library
 
 import androidx.compose.runtime.Immutable
+import com.leleu.player.domain.artist.ArtistAliasResolver
 import com.leleu.player.domain.model.AlbumGroup
 import com.leleu.player.domain.model.ArtistGroup
 import com.leleu.player.domain.model.FolderGroup
@@ -27,14 +28,20 @@ object LibraryDerivation {
         source: List<Song>,
         rawQuery: String,
         sortOption: SortOption,
-        playCounts: Map<Long, Long>
+        playCounts: Map<Long, Long>,
+        artistAliases: Map<String, String> = emptyMap()
     ): LibraryDerived {
         val query = rawQuery.trim().lowercase()
 
         val filtered = if (query.isEmpty()) {
             source
         } else {
-            source.filter { it.searchBlob.contains(query) }
+            source.filter { song ->
+                song.searchBlob.contains(query) ||
+                    (artistAliases.isNotEmpty() && splitArtists(song.artist).any { raw ->
+                        ArtistAliasResolver.resolve(raw, artistAliases).lowercase().contains(query)
+                    })
+            }
         }
 
         val songs = when (sortOption) {
@@ -45,9 +52,15 @@ object LibraryDerivation {
             )
 
             SortOption.Alphabetical -> filtered.sortedWith(compareBy { it.titleSort })
-            SortOption.Artist -> filtered.sortedWith(
-                compareBy<Song> { it.artistSort }.thenBy { it.titleSort }
-            )
+            SortOption.Artist -> if (artistAliases.isEmpty()) {
+                filtered.sortedWith(compareBy<Song> { it.artistSort }.thenBy { it.titleSort })
+            } else {
+                filtered.sortedWith(
+                    compareBy<Song> {
+                        ArtistAliasResolver.resolveDisplayString(it.artist, artistAliases).lowercase()
+                    }.thenBy { it.titleSort }
+                )
+            }
 
             SortOption.Longest -> filtered.sortedWith(compareByDescending { it.durationMs })
             SortOption.Shortest -> filtered.sortedWith(compareBy { it.durationMs })
@@ -65,9 +78,10 @@ object LibraryDerivation {
             if (participatingArtists.isNotEmpty()) {
                 val seenInSong = HashSet<String>(participatingArtists.size * 2)
                 for (artistName in participatingArtists) {
-                    val key = normalizeArtistKey(artistName)
-                    if (seenInSong.add(key)) {
-                        artistDisplayNames.putIfAbsent(key, artistName)
+                    val resolvedName = ArtistAliasResolver.resolve(artistName, artistAliases)
+                    val key = normalizeArtistKey(resolvedName)
+                    if (key.isNotEmpty() && seenInSong.add(key)) {
+                        artistDisplayNames.putIfAbsent(key, resolvedName)
                         artistCounts[key] = (artistCounts[key] ?: 0) + 1
                     }
                 }
@@ -130,11 +144,17 @@ object LibraryDerivation {
     /**
      * Retorna todas as músicas em que [artistName] participa (incluindo faixas colaborativas).
      */
-    fun songsForArtist(songs: List<Song>, artistName: String): List<Song> {
-        val targetKey = normalizeArtistKey(artistName)
+    fun songsForArtist(
+        songs: List<Song>,
+        artistName: String,
+        artistAliases: Map<String, String> = emptyMap()
+    ): List<Song> {
+        val targetKey = normalizeArtistKey(ArtistAliasResolver.resolve(artistName, artistAliases))
         if (targetKey.isEmpty()) return emptyList()
         return songs.filter { song ->
-            splitArtists(song.artist).any { normalizeArtistKey(it) == targetKey }
+            splitArtists(song.artist).any {
+                normalizeArtistKey(ArtistAliasResolver.resolve(it, artistAliases)) == targetKey
+            }
         }
     }
 

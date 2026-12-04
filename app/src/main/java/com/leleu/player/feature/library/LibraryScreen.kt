@@ -426,8 +426,12 @@ private fun LibraryTabContent(
         )
 
         LibraryTab.Artists -> if (selectedArtist != null) {
-            val artistSongs = remember(uiState.songs, selectedArtist) {
-                LibraryDerivation.songsForArtist(uiState.songs, selectedArtist)
+            val artistSongs = remember(uiState.songs, selectedArtist, uiState.artistAliases) {
+                LibraryDerivation.songsForArtist(
+                    songs = uiState.songs,
+                    artistName = selectedArtist,
+                    artistAliases = uiState.artistAliases
+                )
             }
             if (artistSongs.isEmpty()) {
                 emptyContent()

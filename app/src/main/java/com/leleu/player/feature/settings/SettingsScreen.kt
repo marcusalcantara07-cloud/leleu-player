@@ -100,6 +100,7 @@ fun SettingsScreen(
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
     var showCrossfadeSheet by rememberSaveable { mutableStateOf(false) }
     var showLanguageSheet by rememberSaveable { mutableStateOf(false) }
+    var showMergeArtistsSheet by rememberSaveable { mutableStateOf(false) }
     var showDisableMemoriesDialog by remember { mutableStateOf(false) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
 
@@ -239,6 +240,23 @@ fun SettingsScreen(
             )
         }
 
+        SettingsSection(titleRes = R.string.settings_section_artists) {
+            val aliasStore = remember(context) {
+                com.leleu.player.data.artist.ArtistAliasStore.get(context)
+            }
+            val aliasList by aliasStore.aliases.collectAsStateWithLifecycle(initialValue = emptyList())
+            SettingRow(
+                icon = LeleuIcons.Person,
+                titleRes = R.string.settings_merge_artists_title,
+                value = if (aliasList.isEmpty()) {
+                    stringResource(R.string.settings_merge_artists_count_zero)
+                } else {
+                    aliasList.size.toString()
+                },
+                onClick = { showMergeArtistsSheet = true }
+            )
+        }
+
         SettingsSection(titleRes = R.string.settings_section_memories) {
             SwitchSettingRow(
                 icon = LeleuIcons.AutoAwesome,
@@ -365,6 +383,12 @@ fun SettingsScreen(
                 LocaleHelper.setLanguage(context, language)
             },
             onDismiss = { showLanguageSheet = false }
+        )
+    }
+
+    if (showMergeArtistsSheet) {
+        MergeArtistsSheet(
+            onDismiss = { showMergeArtistsSheet = false }
         )
     }
 

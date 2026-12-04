@@ -82,6 +82,7 @@ import com.leleu.player.domain.recap.MusicRecapCalculator
 import com.leleu.player.domain.recap.RecapPeriod
 import java.text.NumberFormat
 import java.time.LocalDate
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -97,6 +98,10 @@ fun MemoriesScreen(
     val context = LocalContext.current
     val colors = LeleuTheme.colors
     val historyStore = remember { ListeningHistoryStore.get(context) }
+    val aliasStore = remember(context) { com.leleu.player.data.artist.ArtistAliasStore.get(context) }
+    val artistAliases by aliasStore.aliasMap.collectAsStateWithLifecycle(
+        initialValue = emptyMap()
+    )
 
     var events by remember { mutableStateOf<List<ListeningEvent>?>(null) }
     var availableSongIds by remember { mutableStateOf<Set<Long>?>(null) }
@@ -127,12 +132,13 @@ fun MemoriesScreen(
         return
     }
 
-    val recap = remember(loadedEvents, currentDate, availableSongIds) {
+    val recap = remember(loadedEvents, currentDate, availableSongIds, artistAliases) {
         val calculated = MusicRecapCalculator.calculate(
             events = loadedEvents,
             period = RecapPeriod(isYearly = true, year = RECAP_YEAR),
             currentDate = currentDate,
-            ignoreReleaseGate = BuildConfig.FORCE_MEMORIES_UNLOCKED
+            ignoreReleaseGate = BuildConfig.FORCE_MEMORIES_UNLOCKED,
+            artistAliases = artistAliases
         )
         availableSongIds?.let { ids ->
             RecapLibraryAvailability.markAvailability(calculated, ids)

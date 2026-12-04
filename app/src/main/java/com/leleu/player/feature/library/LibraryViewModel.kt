@@ -17,6 +17,7 @@ import com.leleu.player.data.LibraryPreferences
 import com.leleu.player.data.MediaStoreAudioRepository
 import com.leleu.player.data.PlayCountProvider
 import com.leleu.player.data.PlayCountStore
+import com.leleu.player.data.artist.ArtistAliasStore
 import com.leleu.player.data.cover.CoverRepository
 import com.leleu.player.domain.model.AlbumGroup
 import com.leleu.player.domain.model.ArtistGroup
@@ -49,7 +50,8 @@ data class LibraryUiState(
     val songs: List<Song> = emptyList(),
     val artists: List<ArtistGroup> = emptyList(),
     val albums: List<AlbumGroup> = emptyList(),
-    val folders: List<FolderGroup> = emptyList()
+    val folders: List<FolderGroup> = emptyList(),
+    val artistAliases: Map<String, String> = emptyMap()
 )
 
 class LibraryViewModel @JvmOverloads constructor(
@@ -62,9 +64,11 @@ class LibraryViewModel @JvmOverloads constructor(
     private val cacheStore = LibraryCacheStore(appContext)
     private val preferences = LibraryPreferences(appContext)
     private val coverRepository = CoverRepository.get(appContext)
+    private val artistAliasStore = ArtistAliasStore.get(appContext)
 
     private var allSongs: List<Song> = emptyList()
     private var playCounts: Map<Long, Long> = emptyMap()
+    private var artistAliases: Map<String, String> = emptyMap()
     private var recomputeJob: Job? = null
     private var incrementalSyncJob: Job? = null
     private var observerRegistered = false
@@ -92,6 +96,16 @@ class LibraryViewModel @JvmOverloads constructor(
                 if (counts == playCounts) return@collect
                 playCounts = counts
                 if (_uiState.value.sortOption == SortOption.MostPlayed && allSongs.isNotEmpty()) {
+                    scheduleRecompute(debounceMs = 0L)
+                }
+            }
+        }
+        viewModelScope.launch {
+            artistAliasStore.aliasMap.collect { aliases ->
+                if (aliases == artistAliases) return@collect
+                artistAliases = aliases
+                _uiState.update { it.copy(artistAliases = aliases) }
+                if (allSongs.isNotEmpty()) {
                     scheduleRecompute(debounceMs = 0L)
                 }
             }
@@ -305,7 +319,7 @@ class LibraryViewModel @JvmOverloads constructor(
         sortOption: SortOption
     ): LibraryDerived {
         val start = SystemClock.elapsedRealtime()
-        val result = LibraryDerivation.derive(source, query, sortOption, playCounts)
+        val result = LibraryDerivation.derive(source, query, sortOption, playCounts, artistAliases)
         if (BuildConfig.DEBUG) {
             val elapsed = SystemClock.elapsedRealtime() - start
             Log.d(

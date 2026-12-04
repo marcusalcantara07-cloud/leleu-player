@@ -16,6 +16,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.leleu.player.data.artist.ArtistAliasStore
+import com.leleu.player.domain.artist.ArtistAliasResolver
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.domain.model.Song
 import com.leleu.player.domain.shuffle.SmartShuffleEngine
@@ -83,11 +85,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private val appContext = application.applicationContext
     private val preferences = PlaybackPreferences(appContext)
+    private val artistAliasStore = ArtistAliasStore.get(appContext)
     private val controllerFuture: ListenableFuture<MediaController>
 
     private var controller: MediaController? = null
     private var pendingPlay: PendingPlay? = null
     private var queue: List<QueueItem> = emptyList()
+    private var artistAliases: Map<String, String> = emptyMap()
     private var progressLoopStarted = false
     private var smartShuffleJob: Job? = null
 
@@ -121,6 +125,13 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     init {
+        viewModelScope.launch {
+            artistAliasStore.aliasMap.collect { aliases ->
+                if (aliases == artistAliases) return@collect
+                artistAliases = aliases
+                controller?.let { syncState(it) }
+            }
+        }
         val token = SessionToken(
             appContext,
             ComponentName(appContext, PlaybackService::class.java)
@@ -469,7 +480,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 currentTrackUri = trackUri,
                 albumId = albumId,
                 title = metadata?.title?.toString().orEmpty(),
-                artist = metadata?.artist?.toString().orEmpty(),
+                artist = ArtistAliasResolver.resolveDisplayString(currentArtist, artistAliases),
                 album = metadata?.albumTitle?.toString().orEmpty(),
                 genre = currentGenre,
                 durationMs = durationMs,
@@ -502,7 +513,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 songId = id,
                 albumId = meta.extras?.getLong(EXTRA_ALBUM_ID, 0L) ?: 0L,
                 title = meta.title?.toString().orEmpty(),
-                artist = meta.artist?.toString().orEmpty(),
+                artist = ArtistAliasResolver.resolveDisplayString(
+                    meta.artist?.toString().orEmpty(),
+                    artistAliases
+                ),
                 durationMs = itemDuration,
                 durationLabel = DurationFormat.label(itemDuration)
             )
@@ -536,7 +550,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         songId = song.id,
         albumId = song.albumId,
         title = song.title,
-        artist = song.artist,
+        artist = ArtistAliasResolver.resolveDisplayString(song.artist, artistAliases),
         durationMs = song.durationMs,
         durationLabel = DurationFormat.label(song.durationMs)
     )
