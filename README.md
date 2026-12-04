@@ -202,8 +202,10 @@ inglês basta criar `res/values-en/strings.xml`.
   cobalto `#0B1240`, azul elétrico `#5B7CFF`, vermelho `#FF3D4F` e tipografia
   creme `#F2E6C9`. Também disponíveis: Padrão Leleu (`#0B1426` + ciano
   `#00E5FF`), Dourado, Azul, Verde, Laranja, Rosa, Roxo, Boruto (neon magenta
-  `#FF2E88` + ciano `#7DE8F5` sobre plum escuro) e Dinâmica (Android 12+), além
-  dos modos escuro, claro e sistema.
+  `#FF2E88` + ciano `#7DE8F5` sobre plum escuro), Gojo (azul elétrico
+  `#2F9BFF` + branco gelo sobre azul-marinho), Chevalier (ciano `#35D6F0` +
+  âmbar `#FFB020` + magenta `#FF6BE0`) e Dinâmica (Android 12+), além dos modos
+  escuro, claro e sistema.
 - Capas reais vêm dos metadados dos arquivos; sem capa, o placeholder da
   identidade visual assume, com o mesmo formato.
 - Efeitos estáticos (sem blur nem animação contínua) para poupar bateria e RAM.

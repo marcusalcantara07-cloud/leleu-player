@@ -63,6 +63,16 @@ import com.leleu.player.BuildConfig
 import com.leleu.player.R
 import com.leleu.player.core.design.component.LeleuIconButton
 import com.leleu.player.core.design.component.LeleuLogo
+import com.leleu.player.core.design.theme.BorutoAccent
+import com.leleu.player.core.design.theme.BorutoCyan
+import com.leleu.player.core.design.theme.BorutoViolet
+import com.leleu.player.core.design.theme.ChevalierAccent
+import com.leleu.player.core.design.theme.ChevalierBackground
+import com.leleu.player.core.design.theme.ChevalierCyan
+import com.leleu.player.core.design.theme.ChevalierMagenta
+import com.leleu.player.core.design.theme.GojoAccent
+import com.leleu.player.core.design.theme.GojoBackground
+import com.leleu.player.core.design.theme.GojoIce
 import com.leleu.player.core.design.theme.LeleuCyan
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.core.design.theme.MusicListenCobalt
@@ -601,6 +611,9 @@ private fun ThemePaletteSelector(
             add(ThemePalette.ORANGE)
             add(ThemePalette.PINK)
             add(ThemePalette.PURPLE)
+            add(ThemePalette.BORUTO)
+            add(ThemePalette.GOJO)
+            add(ThemePalette.CHEVALIER)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 add(ThemePalette.DYNAMIC)
             }
@@ -698,6 +711,29 @@ private fun ThemePaletteSelector(
                                         )
                                     )
 
+                                    ThemePalette.BORUTO -> Modifier.background(
+                                        Brush.linearGradient(
+                                            listOf(BorutoAccent, BorutoViolet, BorutoCyan)
+                                        )
+                                    )
+
+                                    ThemePalette.GOJO -> Modifier.background(
+                                        Brush.linearGradient(
+                                            listOf(GojoBackground, GojoAccent, GojoIce)
+                                        )
+                                    )
+
+                                    ThemePalette.CHEVALIER -> Modifier.background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                ChevalierBackground,
+                                                ChevalierCyan,
+                                                ChevalierAccent,
+                                                ChevalierMagenta
+                                            )
+                                        )
+                                    )
+
                                     else -> Modifier.background(swatchColor)
                                 }
                             )
@@ -740,6 +776,9 @@ private fun paletteLabelRes(palette: ThemePalette): Int = when (palette) {
     ThemePalette.ORANGE -> R.string.settings_palette_orange
     ThemePalette.PINK -> R.string.settings_palette_pink
     ThemePalette.PURPLE -> R.string.settings_palette_purple
+    ThemePalette.BORUTO -> R.string.settings_palette_boruto
+    ThemePalette.GOJO -> R.string.settings_palette_gojo
+    ThemePalette.CHEVALIER -> R.string.settings_palette_chevalier
     ThemePalette.DYNAMIC -> R.string.settings_palette_dynamic
 }
 
@@ -755,6 +794,9 @@ private fun paletteSwatchColor(palette: ThemePalette): Color = when (palette) {
     ThemePalette.ORANGE -> Color(0xFFFF9E44)
     ThemePalette.PINK -> Color(0xFFFF6BA9)
     ThemePalette.PURPLE -> Color(0xFFB388FF)
+    ThemePalette.BORUTO -> BorutoAccent
+    ThemePalette.GOJO -> GojoAccent
+    ThemePalette.CHEVALIER -> ChevalierAccent
     ThemePalette.DYNAMIC -> LeleuCyan
 }
 

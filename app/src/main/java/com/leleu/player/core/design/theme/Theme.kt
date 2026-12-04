@@ -84,6 +84,69 @@ private val MusicListenDarkColors = LeleuColors(
     onAccent = MusicListenCobaltInk
 )
 
+private val BorutoDarkColors = LeleuColors(
+    isDark = true,
+    background = BorutoBackground,
+    backgroundDeep = BorutoBackgroundDeep,
+    surface = BorutoSurface,
+    surfaceElevated = BorutoSurfaceElevated,
+    surfaceGlass = BorutoSurfaceGlass,
+    primaryBlue = BorutoPrimaryContainer,
+    secondaryBlue = BorutoSecondaryContainer,
+    glowBlue = BorutoGlow,
+    accent = BorutoAccent,
+    tertiary = BorutoCyan,
+    textPrimary = BorutoTextPrimary,
+    textSecondary = BorutoTextSecondary,
+    textMuted = BorutoTextMuted,
+    outline = BorutoOutline,
+    outlineStrong = BorutoOutlineStrong,
+    danger = BorutoDanger,
+    onAccent = BorutoOnAccent
+)
+
+private val GojoDarkColors = LeleuColors(
+    isDark = true,
+    background = GojoBackground,
+    backgroundDeep = GojoBackgroundDeep,
+    surface = GojoSurface,
+    surfaceElevated = GojoSurfaceElevated,
+    surfaceGlass = GojoSurfaceGlass,
+    primaryBlue = GojoPrimaryContainer,
+    secondaryBlue = GojoSecondaryContainer,
+    glowBlue = GojoGlow,
+    accent = GojoAccent,
+    tertiary = GojoCyan,
+    textPrimary = GojoTextPrimary,
+    textSecondary = GojoTextSecondary,
+    textMuted = GojoTextMuted,
+    outline = GojoOutline,
+    outlineStrong = GojoOutlineStrong,
+    danger = GojoDanger,
+    onAccent = GojoOnAccent
+)
+
+private val ChevalierDarkColors = LeleuColors(
+    isDark = true,
+    background = ChevalierBackground,
+    backgroundDeep = ChevalierBackgroundDeep,
+    surface = ChevalierSurface,
+    surfaceElevated = ChevalierSurfaceElevated,
+    surfaceGlass = ChevalierSurfaceGlass,
+    primaryBlue = ChevalierPrimaryContainer,
+    secondaryBlue = ChevalierSecondaryContainer,
+    glowBlue = ChevalierGlow,
+    accent = ChevalierAccent,
+    tertiary = ChevalierCyan,
+    textPrimary = ChevalierTextPrimary,
+    textSecondary = ChevalierTextSecondary,
+    textMuted = ChevalierTextMuted,
+    outline = ChevalierOutline,
+    outlineStrong = ChevalierOutlineStrong,
+    danger = ChevalierDanger,
+    onAccent = ChevalierOnAccent
+)
+
 val LocalLeleuColors = staticCompositionLocalOf { MusicListenDarkColors }
 
 object LeleuTheme {
@@ -186,6 +249,39 @@ private fun seedFor(palette: ThemePalette): SeedColors = when (palette) {
         lightTertiary = Color(0xFF00796B),
         lightBgTint = Color(0xFFF6F3FC)
     )
+    ThemePalette.BORUTO -> SeedColors(
+        // Neon magenta do fundo, ciano do letreiro "KARMA" e violeta das luzes.
+        darkAccent = BorutoAccent,
+        darkGlow = BorutoGlow,
+        darkTertiary = BorutoCyan,
+        darkBgTint = BorutoBackground,
+        lightAccent = BorutoLightAccent,
+        lightGlow = BorutoLightGlow,
+        lightTertiary = BorutoLightCyan,
+        lightBgTint = BorutoLightBackground
+    )
+    ThemePalette.GOJO -> SeedColors(
+        // Azul elétrico e branco gelo sobre azul-marinho, com ciano frio.
+        darkAccent = GojoAccent,
+        darkGlow = GojoGlow,
+        darkTertiary = GojoCyan,
+        darkBgTint = GojoBackground,
+        lightAccent = GojoLightAccent,
+        lightGlow = GojoLightGlow,
+        lightTertiary = GojoLightTertiary,
+        lightBgTint = GojoLightBackground
+    )
+    ThemePalette.CHEVALIER -> SeedColors(
+        // Ciano de quadra, amarelo-laranja dos personagens e magenta de respingo.
+        darkAccent = ChevalierAccent,
+        darkGlow = ChevalierGlow,
+        darkTertiary = ChevalierCyan,
+        darkBgTint = ChevalierBackground,
+        lightAccent = ChevalierLightAccent,
+        lightGlow = ChevalierLightGlow,
+        lightTertiary = ChevalierLightCyan,
+        lightBgTint = ChevalierLightBackground
+    )
     ThemePalette.DYNAMIC -> seedFor(ThemePalette.LELEU_CYAN)
 }
 
@@ -272,9 +368,270 @@ private fun buildMusicListenLightColors(): Pair<LeleuColors, ColorScheme> {
     return colors to scheme
 }
 
+private fun buildBorutoDarkColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = BorutoDarkColors
+    val scheme = darkColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = BorutoCyan,
+        onSecondary = colors.backgroundDeep,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = BorutoViolet,
+        onTertiary = colors.backgroundDeep,
+        tertiaryContainer = BorutoTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = colors.backgroundDeep,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = colors.backgroundDeep
+    )
+    return colors to scheme
+}
+
+private fun buildBorutoLightColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = LeleuColors(
+        isDark = false,
+        background = BorutoLightBackground,
+        backgroundDeep = BorutoLightBackgroundDeep,
+        surface = BorutoLightSurface,
+        surfaceElevated = BorutoLightSurfaceElevated,
+        surfaceGlass = BorutoLightSurfaceGlass,
+        primaryBlue = BorutoLightPrimaryContainer,
+        secondaryBlue = BorutoLightSecondaryContainer,
+        glowBlue = BorutoLightGlow,
+        accent = BorutoLightAccent,
+        tertiary = BorutoLightCyan,
+        textPrimary = BorutoLightTextPrimary,
+        textSecondary = BorutoLightTextSecondary,
+        textMuted = BorutoLightTextMuted,
+        outline = BorutoLightOutline,
+        outlineStrong = BorutoLightOutlineStrong,
+        danger = BorutoLightDanger,
+        onAccent = Color.White
+    )
+    val scheme = lightColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = BorutoLightCyan,
+        onSecondary = Color.White,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = BorutoLightViolet,
+        onTertiary = Color.White,
+        tertiaryContainer = BorutoLightTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = Color.White,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = Color.White
+    )
+    return colors to scheme
+}
+
+private fun buildGojoDarkColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = GojoDarkColors
+    val scheme = darkColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = GojoIce,
+        onSecondary = colors.backgroundDeep,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = GojoCyan,
+        onTertiary = colors.backgroundDeep,
+        tertiaryContainer = GojoTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = colors.backgroundDeep,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = colors.backgroundDeep
+    )
+    return colors to scheme
+}
+
+private fun buildGojoLightColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = LeleuColors(
+        isDark = false,
+        background = GojoLightBackground,
+        backgroundDeep = GojoLightBackgroundDeep,
+        surface = GojoLightSurface,
+        surfaceElevated = GojoLightSurfaceElevated,
+        surfaceGlass = GojoLightSurfaceGlass,
+        primaryBlue = GojoLightPrimaryContainer,
+        secondaryBlue = GojoLightSecondaryContainer,
+        glowBlue = GojoLightGlow,
+        accent = GojoLightAccent,
+        tertiary = GojoLightTertiary,
+        textPrimary = GojoLightTextPrimary,
+        textSecondary = GojoLightTextSecondary,
+        textMuted = GojoLightTextMuted,
+        outline = GojoLightOutline,
+        outlineStrong = GojoLightOutlineStrong,
+        danger = GojoLightDanger,
+        onAccent = Color.White
+    )
+    val scheme = lightColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = GojoLightSecondary,
+        onSecondary = Color.White,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = GojoLightTertiary,
+        onTertiary = Color.White,
+        tertiaryContainer = GojoLightTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = Color.White,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = Color.White
+    )
+    return colors to scheme
+}
+
+private fun buildChevalierDarkColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = ChevalierDarkColors
+    val scheme = darkColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = ChevalierCyan,
+        onSecondary = colors.backgroundDeep,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = ChevalierMagenta,
+        onTertiary = colors.backgroundDeep,
+        tertiaryContainer = ChevalierTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = colors.backgroundDeep,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = colors.backgroundDeep
+    )
+    return colors to scheme
+}
+
+private fun buildChevalierLightColors(): Pair<LeleuColors, ColorScheme> {
+    val colors = LeleuColors(
+        isDark = false,
+        background = ChevalierLightBackground,
+        backgroundDeep = ChevalierLightBackgroundDeep,
+        surface = ChevalierLightSurface,
+        surfaceElevated = ChevalierLightSurfaceElevated,
+        surfaceGlass = ChevalierLightSurfaceGlass,
+        primaryBlue = ChevalierLightPrimaryContainer,
+        secondaryBlue = ChevalierLightSecondaryContainer,
+        glowBlue = ChevalierLightGlow,
+        accent = ChevalierLightAccent,
+        tertiary = ChevalierLightCyan,
+        textPrimary = ChevalierLightTextPrimary,
+        textSecondary = ChevalierLightTextSecondary,
+        textMuted = ChevalierLightTextMuted,
+        outline = ChevalierLightOutline,
+        outlineStrong = ChevalierLightOutlineStrong,
+        danger = ChevalierLightDanger,
+        onAccent = Color.White
+    )
+    val scheme = lightColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.primaryBlue,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = ChevalierLightCyan,
+        onSecondary = Color.White,
+        secondaryContainer = colors.secondaryBlue,
+        onSecondaryContainer = colors.textPrimary,
+        tertiary = ChevalierLightMagenta,
+        onTertiary = Color.White,
+        tertiaryContainer = ChevalierLightTertiaryContainer,
+        onTertiaryContainer = colors.textPrimary,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.surfaceElevated,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = Color.White,
+        outline = colors.outline,
+        outlineVariant = colors.outlineStrong,
+        error = colors.danger,
+        onError = Color.White
+    )
+    return colors to scheme
+}
+
 private fun buildStaticDarkColors(palette: ThemePalette): Pair<LeleuColors, ColorScheme> {
     if (palette == ThemePalette.MUSIC_LISTEN) {
         return buildMusicListenDarkColors()
+    }
+
+    if (palette == ThemePalette.BORUTO) {
+        return buildBorutoDarkColors()
+    }
+
+    if (palette == ThemePalette.GOJO) {
+        return buildGojoDarkColors()
+    }
+
+    if (palette == ThemePalette.CHEVALIER) {
+        return buildChevalierDarkColors()
     }
 
     if (palette == ThemePalette.LELEU_CYAN) {
@@ -373,6 +730,18 @@ private fun buildStaticDarkColors(palette: ThemePalette): Pair<LeleuColors, Colo
 private fun buildStaticLightColors(palette: ThemePalette): Pair<LeleuColors, ColorScheme> {
     if (palette == ThemePalette.MUSIC_LISTEN) {
         return buildMusicListenLightColors()
+    }
+
+    if (palette == ThemePalette.BORUTO) {
+        return buildBorutoLightColors()
+    }
+
+    if (palette == ThemePalette.GOJO) {
+        return buildGojoLightColors()
+    }
+
+    if (palette == ThemePalette.CHEVALIER) {
+        return buildChevalierLightColors()
     }
 
     val seed = seedFor(palette)

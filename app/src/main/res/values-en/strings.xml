@@ -110,6 +110,8 @@
     <string name="settings_palette_pink">Pink</string>
     <string name="settings_palette_purple">Purple</string>
     <string name="settings_palette_boruto">Boruto</string>
+    <string name="settings_palette_gojo">Gojo</string>
+    <string name="settings_palette_chevalier">Chevalier</string>
     <string name="settings_palette_dynamic">Dynamic (System)</string>
     <string name="settings_section_playback">Playback</string>
     <string name="settings_speed_title">Playback speed</string>

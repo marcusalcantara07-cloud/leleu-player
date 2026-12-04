@@ -112,6 +112,8 @@
     <string name="settings_palette_pink">Rosa</string>
     <string name="settings_palette_purple">Roxo</string>
     <string name="settings_palette_boruto">Boruto</string>
+    <string name="settings_palette_gojo">Gojo</string>
+    <string name="settings_palette_chevalier">Chevalier</string>
     <string name="settings_palette_dynamic">Dinâmica (Sistema)</string>
     <string name="settings_section_playback">Reprodução</string>
     <string name="settings_speed_title">Velocidade de reprodução</string>

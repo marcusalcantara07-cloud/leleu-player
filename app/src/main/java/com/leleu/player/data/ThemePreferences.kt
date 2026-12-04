@@ -28,6 +28,9 @@ enum class ThemePalette {
     ORANGE,
     PINK,
     PURPLE,
+    BORUTO,
+    GOJO,
+    CHEVALIER,
     DYNAMIC
 }
 
