@@ -187,6 +187,7 @@
     <string name="volume_open_overlay">Abrir controle de volume</string>
     <string name="player_queue_title">Fila de reprodução</string>
     <string name="player_queue_now">Tocando agora</string>
+    <string name="player_queue_reorder_handle">Arrastar para reordenar</string>
     <string name="player_empty_title">Nada tocando</string>
     <string name="player_empty_description">Escolha uma música na biblioteca para começar.</string>
     <string name="player_error">Não foi possível reproduzir esta música.</string>

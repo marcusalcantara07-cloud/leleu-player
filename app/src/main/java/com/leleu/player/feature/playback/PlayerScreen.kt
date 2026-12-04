@@ -489,7 +489,9 @@ fun PlayerScreen(
                 viewModel.playQueueItem(index)
                 showQueueSheet = false
             },
-            onDismiss = { showQueueSheet = false }
+            onDismiss = { showQueueSheet = false },
+            onMoveItem = viewModel::moveQueueItem,
+            reorderEnabled = state.queueReorderEnabled
         )
     }
 

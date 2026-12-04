@@ -182,6 +182,7 @@
     <string name="volume_open_overlay">Open volume control</string>
     <string name="player_queue_title">Playback queue</string>
     <string name="player_queue_now">Playing now</string>
+    <string name="player_queue_reorder_handle">Drag to reorder</string>
     <string name="player_empty_title">Nothing playing</string>
     <string name="player_empty_description">Choose a song from your library to get started.</string>
     <string name="player_error">Could not play this song.</string>

@@ -64,6 +64,7 @@ data class PlaybackUiState(
     val hasPrevious: Boolean = false,
     val queue: List<QueueItem> = emptyList(),
     val queueIndex: Int = -1,
+    val queueReorderEnabled: Boolean = true,
     val genre: String = "",
     val audioSessionId: Int = 0,
     val error: Boolean = false
@@ -308,6 +309,43 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Move uma faixa da fila arrastada pela alça (≡).
+     *
+     * Usa `Player.moveMediaItem(from, to)`: no modo normal edita a fila; no aleatório edita
+     * a ordem embaralhada atual da timeline (ao desligar o aleatório a ordem original volta).
+     *
+     * A UI é atualizada de forma otimista com a mesma lista de [QueueItem] (só reordena,
+     * sem recriar objetos), o índice "Tocando agora" é recalculado por [QueueReorder] e o
+     * playback não é interrompido — nenhum `prepare`, `seek` ou troca de mídia acontece.
+     */
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val player = controller ?: return
+        val current = _uiState.value
+        val items = current.queue
+        if (fromIndex !in items.indices || toIndex !in items.indices) return
+        if (fromIndex == toIndex) return
+        if (player.mediaItemCount != items.size) return
+
+        player.moveMediaItem(fromIndex, toIndex)
+
+        val newQueue = QueueReorder.moved(items, fromIndex, toIndex)
+        val newIndex = QueueReorder.currentIndexAfterMove(
+            currentIndex = current.queueIndex,
+            fromIndex = fromIndex,
+            toIndex = toIndex
+        )
+        queue = newQueue
+        _uiState.update {
+            it.copy(
+                queue = newQueue,
+                queueIndex = if (newIndex in newQueue.indices) newIndex else it.queueIndex,
+                hasNext = player.hasNextMediaItem(),
+                hasPrevious = player.hasPreviousMediaItem()
+            )
+        }
+    }
+
     fun setSpeed(speed: Float) {
         val normalized = PlaybackSpeeds.normalize(speed)
         preferences.speed = normalized
@@ -445,6 +483,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 hasPrevious = player.hasPreviousMediaItem(),
                 queue = queue,
                 queueIndex = queueIndex,
+                // Vibe do Momento/Redescobrir são listas dinâmicas geradas: sem alça de arraste.
+                queueReorderEnabled = _uiState.value.smartShuffleMode == SmartShuffleMode.NONE,
                 error = false
             )
         }

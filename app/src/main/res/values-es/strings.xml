@@ -182,6 +182,7 @@
     <string name="volume_open_overlay">Abrir control de volumen</string>
     <string name="player_queue_title">Cola de reproducción</string>
     <string name="player_queue_now">Sonando ahora</string>
+    <string name="player_queue_reorder_handle">Arrastrar para reordenar</string>
     <string name="player_empty_title">Nada sonando</string>
     <string name="player_empty_description">Elige una canción de la biblioteca para empezar.</string>
     <string name="player_error">No se pudo reproducir esta canción.</string>

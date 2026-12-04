@@ -325,6 +325,19 @@ object LeleuIcons {
         listOf("M6 6 L18 18", "M18 6 L6 18")
     )
 
+    /**
+     * Alça de arraste da fila (≡). Três traços horizontais curtos, no mesmo traço de 1,9
+     * e pontas arredondadas dos demais glifos.
+     */
+    val DragHandle: ImageVector = outline(
+        "leleu_drag_handle",
+        listOf(
+            "M7 8.5 H17",
+            "M7 12 H17",
+            "M7 15.5 H17"
+        )
+    )
+
     val Check: ImageVector = outline(
         "leleu_check",
         listOf("M5 12.5 L10 17.5 L19 6.5")
