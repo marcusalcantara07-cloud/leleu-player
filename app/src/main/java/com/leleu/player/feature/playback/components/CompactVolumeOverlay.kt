@@ -1,6 +1,7 @@
 package com.leleu.player.feature.playback.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +9,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,17 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.leleu.player.R
 import com.leleu.player.core.design.theme.LeleuEasing
 import com.leleu.player.core.design.theme.LeleuMotionDurations
@@ -51,11 +51,11 @@ import com.leleu.player.domain.audio.VolumeBoostMath
 import com.leleu.player.domain.audio.VolumeOverlayState
 
 /**
- * Overlay compacto de volume (estilo Lark Player), exibido sobre a tela do player
+ * Overlay compacto de volume (estilo Lark Player), exibido em pílula no topo
  * quando o usuário usa as teclas físicas de volume ou toca na área de volume.
  *
- * Diferente do [VolumeBoostSheet] (que abre os 100%–300%), este overlay é compacto:
- * mostra "Volume X% • Boost Y%", permite arrastar o boost e some sozinho após ~2s.
+ * Contêiner único em pílula, rótulo único centrado ("Volume X%" ou "Volume X% • Boost Y%"),
+ * e uma barra horizontal com preenchimento linear esquerda -> direita.
  */
 @Composable
 fun CompactVolumeOverlay(
@@ -70,10 +70,26 @@ fun CompactVolumeOverlay(
     val boostActive = boost > VolumeBoostMath.MIN_PERCENT
 
     val fill by animateFloatAsState(
-        targetValue = keyState.fillFraction,
+        targetValue = keyState.fillFraction.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
         label = "compactVolumeFill"
     )
+    val animatedSystemPercent by animateIntAsState(
+        targetValue = systemPercent,
+        animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
+        label = "compactVolumePercent"
+    )
+    val animatedBoost by animateIntAsState(
+        targetValue = boost,
+        animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
+        label = "compactVolumeBoost"
+    )
+
+    val labelText = if (boostActive) {
+        stringResource(R.string.volume_overlay_combined_value, animatedSystemPercent, animatedBoost)
+    } else {
+        stringResource(R.string.volume_overlay_system_value, animatedSystemPercent)
+    }
 
     val description = stringResource(
         R.string.volume_overlay_description,
@@ -81,23 +97,26 @@ fun CompactVolumeOverlay(
         boost
     )
 
-    val shape = RoundedCornerShape(22.dp)
+    val pillShape = RoundedCornerShape(26.dp)
+    val barShape = RoundedCornerShape(50)
 
     Column(
         modifier = modifier
-            .width(320.dp)
-            .clip(shape)
-            .background(colors.surfaceGlass.copy(alpha = 0.97f))
-            .border(1.dp, colors.outline.copy(alpha = 0.65f), shape)
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .width(304.dp)
+            .clip(pillShape)
+            .background(colors.surfaceGlass.copy(alpha = 0.96f))
+            .border(1.dp, colors.outline.copy(alpha = 0.65f), pillShape)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
             .semantics {
                 contentDescription = description
                 liveRegion = LiveRegionMode.Polite
             },
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -107,31 +126,27 @@ fun CompactVolumeOverlay(
                     else -> Icons.AutoMirrored.Rounded.VolumeUp
                 },
                 contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(20.dp)
+                tint = if (boostActive) colors.tertiary else colors.accent,
+                modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
-            // Valor do volume do sistema em destaque.
             Text(
-                text = stringResource(R.string.volume_overlay_system_value, systemPercent),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = colors.textPrimary
+                text = labelText,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.weight(1f))
-            // Indicador do boost atual.
-            if (state.isBoostSupported) {
-                BoostBadge(percent = boost, active = boostActive)
-            }
         }
 
-        // Barra única: metade para o volume do sistema, metade para o boost.
-        BoxWithConstraints(
+        // Área de toque confortável (30dp) envolvendo uma barra linear limpa (12dp).
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surface.copy(alpha = 0.85f))
-                .border(1.dp, colors.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .height(30.dp)
                 .pointerInput(state.isBoostSupported) {
                     detectHorizontalDragGestures { change, _ ->
                         if (!state.isBoostSupported) return@detectHorizontalDragGestures
@@ -149,71 +164,34 @@ fun CompactVolumeOverlay(
                 },
             contentAlignment = Alignment.CenterStart
         ) {
-            val barWidthPx = with(LocalDensity.current) {
-                maxWidth.toPx()
-            }
             Box(
                 modifier = Modifier
-                    .graphicsLayer {
-                        val width = barWidthPx * fill
-                        scaleX = if (barWidthPx > 0f) width / barWidthPx else 0f
-                    }
-                    .fillMaxHeight()
                     .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                colors.accent,
-                                if (boostActive) colors.tertiary else colors.secondaryBlue
+                    .height(12.dp)
+                    .clip(barShape)
+                    .background(colors.surface.copy(alpha = 0.85f))
+                    .border(1.dp, colors.outline.copy(alpha = 0.45f), barShape),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            scaleX = fill
+                        }
+                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    colors.accent,
+                                    if (boostActive) colors.tertiary else colors.secondaryBlue
+                                )
                             )
                         )
-                    )
-            )
-            // Marca o fim da faixa do volume do sistema (50% da barra).
-            Box(
-                modifier = Modifier
-                    .graphicsLayer { translationX = barWidthPx * 0.5f - 1.dp.toPx() }
-                    .fillMaxHeight()
-                    .width(2.dp)
-                    .background(colors.backgroundDeep.copy(alpha = 0.35f))
-            )
+                )
+            }
         }
-
-        Text(
-            text = stringResource(R.string.volume_overlay_combined_value, systemPercent, boost),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = colors.textSecondary,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun BoostBadge(percent: Int, active: Boolean) {
-    val colors = LeleuTheme.colors
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(
-                if (active) colors.tertiary.copy(alpha = 0.20f) else colors.surfaceElevated
-            )
-            .border(
-                1.dp,
-                if (active) colors.tertiary.copy(alpha = 0.75f) else colors.outline.copy(alpha = 0.45f),
-                shape
-            )
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.volume_overlay_boost_value, percent),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (active) colors.tertiary else colors.textMuted,
-            maxLines = 1
-        )
     }
 }
 
