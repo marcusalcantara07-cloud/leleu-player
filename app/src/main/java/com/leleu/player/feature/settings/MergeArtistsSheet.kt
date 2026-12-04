@@ -83,7 +83,7 @@ fun MergeArtistsSheet(
             val cached = LibraryCacheStore(context.applicationContext).read()
             val unique = LinkedHashMap<String, String>()
             for (song in cached) {
-                for (name in LibraryDerivation.splitArtists(song.artist)) {
+                for (name in LibraryDerivation.artistsForSong(song)) {
                     val cleaned = ArtistAliasResolver.cleanName(name)
                     if (cleaned.isNotEmpty()) {
                         unique.putIfAbsent(cleaned.lowercase(), cleaned)

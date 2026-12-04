@@ -120,18 +120,17 @@ object ArtistAliasResolver {
     fun resolveDisplayString(rawArtist: String, normalizedAliases: Map<String, String>): String {
         val cleaned = cleanName(rawArtist)
         if (cleaned.isEmpty()) return ""
-        if (normalizedAliases.isEmpty()) return cleaned
-
-        if (!cleaned.contains(',')) {
-            return resolve(cleaned, normalizedAliases)
+        val parsed = ArtistFeatureParser.parseArtists(cleaned)
+        if (parsed.isEmpty()) {
+            return if (normalizedAliases.isEmpty()) cleaned else resolve(cleaned, normalizedAliases)
+        }
+        if (parsed.size == 1 && !cleaned.contains('@')) {
+            return if (normalizedAliases.isEmpty()) cleaned else resolve(parsed.first(), normalizedAliases)
         }
 
-        val parts = cleaned.split(',')
-        val seenKeys = HashSet<String>(parts.size * 2)
-        val resolved = ArrayList<String>(parts.size)
-        for (part in parts) {
-            val item = cleanName(part)
-            if (item.isEmpty()) continue
+        val seenKeys = HashSet<String>(parsed.size * 2)
+        val resolved = ArrayList<String>(parsed.size)
+        for (item in parsed) {
             val target = resolve(item, normalizedAliases)
             val key = target.lowercase()
             if (seenKeys.add(key)) {

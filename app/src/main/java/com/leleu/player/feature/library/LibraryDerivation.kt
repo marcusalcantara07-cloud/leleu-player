@@ -2,6 +2,7 @@ package com.leleu.player.feature.library
 
 import androidx.compose.runtime.Immutable
 import com.leleu.player.domain.artist.ArtistAliasResolver
+import com.leleu.player.domain.artist.ArtistFeatureParser
 import com.leleu.player.domain.model.AlbumGroup
 import com.leleu.player.domain.model.ArtistGroup
 import com.leleu.player.domain.model.FolderGroup
@@ -38,9 +39,9 @@ object LibraryDerivation {
         } else {
             source.filter { song ->
                 song.searchBlob.contains(query) ||
-                    (artistAliases.isNotEmpty() && splitArtists(song.artist).any { raw ->
+                    artistsForSong(song).any { raw ->
                         ArtistAliasResolver.resolve(raw, artistAliases).lowercase().contains(query)
-                    })
+                    }
             }
         }
 
@@ -74,7 +75,7 @@ object LibraryDerivation {
         val folderNames = HashMap<String, String>(128)
 
         for (song in filtered) {
-            val participatingArtists = splitArtists(song.artist)
+            val participatingArtists = artistsForSong(song)
             if (participatingArtists.isNotEmpty()) {
                 val seenInSong = HashSet<String>(participatingArtists.size * 2)
                 for (artistName in participatingArtists) {
@@ -124,16 +125,16 @@ object LibraryDerivation {
     }
 
     /**
-     * Separa artistas listados por vírgula (ex.: `"7mz, albk"`), normalizando espaços.
+     * Separa artistas listados na tag (vírgula, feat, "&", " e ", "@", etc.).
      */
-    fun splitArtists(rawArtist: String): List<String> {
-        if (rawArtist.isBlank()) return emptyList()
-        return rawArtist.split(',')
-            .mapNotNull { part ->
-                val cleaned = part.trim().replace(MULTI_SPACE_REGEX, " ")
-                cleaned.takeIf { it.isNotEmpty() }
-            }
-    }
+    fun splitArtists(rawArtist: String): List<String> =
+        ArtistFeatureParser.parseArtists(rawArtist)
+
+    /**
+     * Extrai todos os artistas participantes da faixa (tag de artista + feats no título).
+     */
+    fun artistsForSong(song: Song): List<String> =
+        ArtistFeatureParser.extractSongArtists(song.artist, song.title)
 
     /**
      * Normaliza o nome de um artista para comparação sem duplicatas por caixa ou espaços.
@@ -142,7 +143,7 @@ object LibraryDerivation {
         name.trim().replace(MULTI_SPACE_REGEX, " ").lowercase()
 
     /**
-     * Retorna todas as músicas em que [artistName] participa (incluindo faixas colaborativas).
+     * Retorna todas as músicas em que [artistName] participa (incluindo faixas colaborativas e feats).
      */
     fun songsForArtist(
         songs: List<Song>,
@@ -152,7 +153,7 @@ object LibraryDerivation {
         val targetKey = normalizeArtistKey(ArtistAliasResolver.resolve(artistName, artistAliases))
         if (targetKey.isEmpty()) return emptyList()
         return songs.filter { song ->
-            splitArtists(song.artist).any {
+            artistsForSong(song).any {
                 normalizeArtistKey(ArtistAliasResolver.resolve(it, artistAliases)) == targetKey
             }
         }
