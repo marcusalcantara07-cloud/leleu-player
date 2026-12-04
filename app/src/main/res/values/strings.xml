@@ -251,4 +251,9 @@
     <string name=action_add>Adicionar</string>
     <string name=action_edit>Editar</string>
     <string name=action_remove>Remover</string>
+    <string name=action_autoplay_on>Autoplay inteligente ativado</string>
+    <string name=action_autoplay_off>Autoplay inteligente desativado</string>
+    <string name=settings_autoplay_title>Autoplay inteligente</string>
+    <string name=settings_autoplay_subtitle>Quando a fila acabar, continuar tocando músicas semelhantes</string>
+    <string name=queue_autoplay_continuing>Continuando com músicas semelhantes</string>
 </resources>

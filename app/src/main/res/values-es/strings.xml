@@ -246,4 +246,9 @@
     <string name=action_add>Añadir</string>
     <string name=action_edit>Editar</string>
     <string name=action_remove>Eliminar</string>
+    <string name=action_autoplay_on>Autoplay inteligente activado</string>
+    <string name=action_autoplay_off>Autoplay inteligente desativado</string>
+    <string name=settings_autoplay_title>Autoplay inteligente</string>
+    <string name=settings_autoplay_subtitle>Al terminar la cola, seguir reproduciendo canciones similares</string>
+    <string name=queue_autoplay_continuing>Continuando con canciones similares</string>
 </resources>

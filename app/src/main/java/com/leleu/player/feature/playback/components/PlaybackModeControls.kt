@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,6 +106,32 @@ fun RepeatModeButton(
         contentDescription = stringResource(labelRes),
         active = active,
         accentColor = accent,
+        onClick = onClick,
+        modifier = modifier,
+        width = width,
+        height = height
+    )
+}
+
+/**
+ * Botão de alternância do Autoplay Inteligente (continua com músicas semelhantes ao fim da fila).
+ */
+@Composable
+fun AutoplayModeButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 48.dp,
+    height: Dp = 48.dp
+) {
+    val label = stringResource(
+        if (enabled) R.string.action_autoplay_on else R.string.action_autoplay_off
+    )
+    ModeToggleButton(
+        icon = Icons.Rounded.AllInclusive,
+        contentDescription = label,
+        active = enabled,
+        accentColor = LeleuTheme.colors.accent,
         onClick = onClick,
         modifier = modifier,
         width = width,

@@ -246,4 +246,9 @@
     <string name=action_add>Add</string>
     <string name=action_edit>Edit</string>
     <string name=action_remove>Remove</string>
+    <string name=action_autoplay_on>Smart autoplay enabled</string>
+    <string name=action_autoplay_off>Smart autoplay disabled</string>
+    <string name=settings_autoplay_title>Smart autoplay</string>
+    <string name=settings_autoplay_subtitle>When the queue ends, keep playing similar songs</string>
+    <string name=queue_autoplay_continuing>Continuing with similar songs</string>
 </resources>

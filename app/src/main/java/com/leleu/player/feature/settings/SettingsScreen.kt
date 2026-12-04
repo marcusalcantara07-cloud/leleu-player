@@ -93,6 +93,7 @@ import com.leleu.player.core.design.component.LeleuIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Language
 import com.leleu.player.core.locale.AppLanguage
 import com.leleu.player.core.locale.LocaleHelper
@@ -247,6 +248,21 @@ fun SettingsScreen(
                 subtitleText = autoEqSubtitle,
                 checked = eqState.isAutoEqEnabled,
                 onCheckedChange = { enabled -> eqController.setAutoEqEnabled(enabled) }
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                color = colors.outline.copy(alpha = 0.55f)
+            )
+            SwitchSettingRow(
+                icon = androidx.compose.material.icons.Icons.Rounded.AllInclusive,
+                titleRes = R.string.settings_autoplay_title,
+                subtitleRes = R.string.settings_autoplay_subtitle,
+                checked = playerFeatureSettings.smartAutoplayEnabled,
+                onCheckedChange = { enable ->
+                    coroutineScope.launch {
+                        playerSettingsPreferences.setSmartAutoplayEnabled(enable)
+                    }
+                }
             )
         }
 

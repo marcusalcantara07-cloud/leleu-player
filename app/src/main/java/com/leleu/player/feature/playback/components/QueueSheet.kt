@@ -86,8 +86,11 @@ fun QueueSheet(
     shuffleEnabled: Boolean,
     repeatMode: Int,
     smartShuffleMode: com.leleu.player.domain.shuffle.SmartShuffleMode = com.leleu.player.domain.shuffle.SmartShuffleMode.NONE,
+    autoplayEnabled: Boolean = false,
+    isAutoplayActiveInQueue: Boolean = false,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleAutoplay: (() -> Unit)? = null,
     onSmartShuffle: ((com.leleu.player.domain.shuffle.SmartShuffleMode) -> Unit)? = null,
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -193,15 +196,34 @@ fun QueueSheet(
                 ShuffleModeButton(
                     enabled = shuffleEnabled,
                     onClick = onToggleShuffle,
-                    width = 50.dp,
-                    height = 48.dp
+                    width = 46.dp,
+                    height = 44.dp
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 RepeatModeButton(
                     repeatMode = repeatMode,
                     onClick = onCycleRepeat,
-                    width = 50.dp,
-                    height = 48.dp
+                    width = 46.dp,
+                    height = 44.dp
+                )
+                if (onToggleAutoplay != null) {
+                    Spacer(Modifier.width(4.dp))
+                    AutoplayModeButton(
+                        enabled = autoplayEnabled,
+                        onClick = onToggleAutoplay,
+                        width = 46.dp,
+                        height = 44.dp
+                    )
+                }
+            }
+
+            if (isAutoplayActiveInQueue) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.queue_autoplay_continuing),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent.copy(alpha = 0.9f),
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
             }
 

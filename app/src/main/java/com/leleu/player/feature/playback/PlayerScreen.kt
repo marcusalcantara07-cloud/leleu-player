@@ -102,6 +102,7 @@ import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverSize
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.feature.playback.components.AudioVisualizer
+import com.leleu.player.feature.playback.components.AutoplayModeButton
 import com.leleu.player.feature.playback.components.CompactVolumeOverlay
 import com.leleu.player.feature.playback.components.QueueSheet
 import com.leleu.player.feature.playback.components.RepeatModeButton
@@ -404,6 +405,7 @@ fun PlayerScreen(
                         onTogglePlay = viewModel::togglePlayPause,
                         onNext = viewModel::next,
                         onCycleRepeat = viewModel::cycleRepeatMode,
+                        onToggleAutoplay = viewModel::toggleSmartAutoplay,
                         onOpenSpeedSheet = { showSpeedSheet = true },
                         onQueueClick = { showQueueSheet = true },
                         onOpenVolumeOverlay = { volumeController.showOverlay() },
@@ -434,6 +436,7 @@ fun PlayerScreen(
                         onTogglePlay = viewModel::togglePlayPause,
                         onNext = viewModel::next,
                         onCycleRepeat = viewModel::cycleRepeatMode,
+                        onToggleAutoplay = viewModel::toggleSmartAutoplay,
                         onSelectSpeed = viewModel::setSpeed,
                         onOpenSpeedSheet = { showSpeedSheet = true },
                         onQueueClick = { showQueueSheet = true },
@@ -480,8 +483,11 @@ fun PlayerScreen(
             shuffleEnabled = state.shuffleEnabled,
             repeatMode = state.repeatMode,
             smartShuffleMode = state.smartShuffleMode,
+            autoplayEnabled = state.smartAutoplayEnabled,
+            isAutoplayActiveInQueue = state.isAutoplayActiveInQueue,
             onToggleShuffle = viewModel::toggleShuffle,
             onCycleRepeat = viewModel::cycleRepeatMode,
+            onToggleAutoplay = viewModel::toggleSmartAutoplay,
             onSmartShuffle = { mode ->
                 viewModel.reorderQueueWithSmartShuffle(mode)
             },
@@ -520,6 +526,7 @@ private fun PortraitPlayerContent(
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onQueueClick: () -> Unit,
@@ -598,11 +605,13 @@ private fun PortraitPlayerContent(
             hasNext = state.hasNext,
             shuffleEnabled = state.shuffleEnabled,
             repeatMode = state.repeatMode,
+            autoplayEnabled = state.smartAutoplayEnabled,
             onToggleShuffle = onToggleShuffle,
             onPrevious = onPrevious,
             onTogglePlay = onTogglePlay,
             onNext = onNext,
             onCycleRepeat = onCycleRepeat,
+            onToggleAutoplay = onToggleAutoplay,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -638,6 +647,7 @@ private fun LandscapePlayerContent(
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onQueueClick: () -> Unit,
     onOpenVolumeOverlay: () -> Unit,
@@ -706,11 +716,13 @@ private fun LandscapePlayerContent(
                 hasNext = state.hasNext,
                 shuffleEnabled = state.shuffleEnabled,
                 repeatMode = state.repeatMode,
+                autoplayEnabled = state.smartAutoplayEnabled,
                 onToggleShuffle = onToggleShuffle,
                 onPrevious = onPrevious,
                 onTogglePlay = onTogglePlay,
                 onNext = onNext,
                 onCycleRepeat = onCycleRepeat,
+                onToggleAutoplay = onToggleAutoplay,
                 compact = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1133,11 +1145,13 @@ private fun PlayerTransportControls(
     hasNext: Boolean,
     shuffleEnabled: Boolean,
     repeatMode: Int,
+    autoplayEnabled: Boolean,
     onToggleShuffle: () -> Unit,
     onPrevious: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
@@ -1146,7 +1160,7 @@ private fun PlayerTransportControls(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val modeWidth = if (compact) 50.dp else 56.dp
+        val modeWidth = if (compact) 42.dp else 46.dp
         ShuffleModeButton(
             enabled = shuffleEnabled,
             onClick = onToggleShuffle,
@@ -1159,14 +1173,14 @@ private fun PlayerTransportControls(
             contentDescription = stringResource(R.string.action_previous),
             onClick = onPrevious,
             enabled = hasPrevious,
-            size = if (compact) 48.dp else 60.dp
+            size = if (compact) 46.dp else 56.dp
         )
 
         PlayPauseButton(
             isPlaying = isPlaying,
             isBuffering = isBuffering,
             onClick = onTogglePlay,
-            size = if (compact) 64.dp else 86.dp
+            size = if (compact) 62.dp else 82.dp
         )
 
         SkipButton(
@@ -1174,12 +1188,19 @@ private fun PlayerTransportControls(
             contentDescription = stringResource(R.string.action_next),
             onClick = onNext,
             enabled = hasNext,
-            size = if (compact) 48.dp else 60.dp
+            size = if (compact) 46.dp else 56.dp
         )
 
         RepeatModeButton(
             repeatMode = repeatMode,
             onClick = onCycleRepeat,
+            width = modeWidth,
+            height = 48.dp
+        )
+
+        AutoplayModeButton(
+            enabled = autoplayEnabled,
+            onClick = onToggleAutoplay,
             width = modeWidth,
             height = 48.dp
         )

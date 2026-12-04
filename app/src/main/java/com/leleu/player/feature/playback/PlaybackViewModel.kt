@@ -16,8 +16,12 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.leleu.player.data.LibraryCacheStore
+import com.leleu.player.data.MediaStoreAudioRepository
+import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.artist.ArtistAliasStore
 import com.leleu.player.domain.artist.ArtistAliasResolver
+import com.leleu.player.domain.autoplay.SmartAutoplayEngine
 import com.leleu.player.domain.model.DurationFormat
 import com.leleu.player.domain.model.Song
 import com.leleu.player.domain.shuffle.SmartShuffleEngine
@@ -61,6 +65,8 @@ data class PlaybackUiState(
     val speed: Float = PlaybackSpeeds.DEFAULT,
     val shuffleEnabled: Boolean = false,
     val smartShuffleMode: SmartShuffleMode = SmartShuffleMode.NONE,
+    val smartAutoplayEnabled: Boolean = false,
+    val isAutoplayActiveInQueue: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
@@ -85,6 +91,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private val appContext = application.applicationContext
     private val preferences = PlaybackPreferences(appContext)
+    private val featurePreferences = PlayerSettingsPreferences.get(appContext)
     private val artistAliasStore = ArtistAliasStore.get(appContext)
     private val controllerFuture: ListenableFuture<MediaController>
 
@@ -92,6 +99,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var pendingPlay: PendingPlay? = null
     private var queue: List<QueueItem> = emptyList()
     private var artistAliases: Map<String, String> = emptyMap()
+    private val recentPlayedSongIds = ArrayDeque<Long>()
+    private var autoplayExpandedCount: Int = 0
+    private var autoplayJob: Job? = null
     private var progressLoopStarted = false
     private var smartShuffleJob: Job? = null
 
@@ -130,6 +140,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 if (aliases == artistAliases) return@collect
                 artistAliases = aliases
                 controller?.let { syncState(it) }
+            }
+        }
+        viewModelScope.launch {
+            featurePreferences.settings.collect { settings ->
+                _uiState.update { it.copy(smartAutoplayEnabled = settings.smartAutoplayEnabled) }
             }
         }
         val token = SessionToken(
@@ -390,6 +405,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(repeatMode = next) }
     }
 
+    fun toggleSmartAutoplay() {
+        val next = !_uiState.value.smartAutoplayEnabled
+        _uiState.update { it.copy(smartAutoplayEnabled = next) }
+        viewModelScope.launch {
+            featurePreferences.setSmartAutoplayEnabled(next)
+        }
+    }
+
     fun clearError() {
         _uiState.update { it.copy(error = false) }
     }
@@ -405,11 +428,19 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         songs: List<Song>,
         startSongId: Long
     ) {
+        autoplayJob?.cancel()
+        autoplayExpandedCount = 0
         val index = songs.indexOfFirst { it.id == startSongId }.coerceAtLeast(0)
         player.setMediaItems(songs.map(::toMediaItem), index, 0L)
         player.prepare()
         player.play()
-        _uiState.update { it.copy(queue = queue, error = false) }
+        _uiState.update {
+            it.copy(
+                queue = queue,
+                isAutoplayActiveInQueue = false,
+                error = false
+            )
+        }
     }
 
     private fun startProgressLoop() {
@@ -465,6 +496,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         val currentTitle = metadata?.title?.toString().orEmpty()
         val currentArtist = metadata?.artist?.toString().orEmpty()
         val currentAlbum = metadata?.albumTitle?.toString().orEmpty()
+        if (songId != null && recentPlayedSongIds.lastOrNull() != songId) {
+            recentPlayedSongIds.addLast(songId)
+            while (recentPlayedSongIds.size > SmartAutoplayEngine.RECENT_HISTORY_LIMIT) {
+                recentPlayedSongIds.removeFirst()
+            }
+        }
         com.leleu.player.domain.equalizer.EqualizerController.get(appContext).onTrackChanged(
             genre = currentGenre,
             title = currentTitle,
@@ -498,6 +535,86 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 queueReorderEnabled = _uiState.value.smartShuffleMode == SmartShuffleMode.NONE,
                 error = false
             )
+        }
+
+        if (player.playbackState == Player.STATE_ENDED &&
+            _uiState.value.smartAutoplayEnabled &&
+            player.repeatMode == Player.REPEAT_MODE_OFF &&
+            player.mediaItemCount > 0 &&
+            autoplayExpandedCount < SmartAutoplayEngine.MAX_SESSION_EXPANSION
+        ) {
+            triggerSmartAutoplay(player, songId, currentTitle, currentArtist, currentAlbum, currentGenre, albumId, durationMs)
+        }
+    }
+
+    private fun triggerSmartAutoplay(
+        player: Player,
+        seedSongId: Long?,
+        seedTitle: String,
+        seedArtist: String,
+        seedAlbum: String,
+        seedGenre: String,
+        seedAlbumId: Long,
+        seedDurationMs: Long
+    ) {
+        if (autoplayJob?.isActive == true) return
+        val remainingBudget = SmartAutoplayEngine.MAX_SESSION_EXPANSION - autoplayExpandedCount
+        if (remainingBudget <= 0) return
+
+        val recentSnapshot = recentPlayedSongIds.toList()
+        val queueIdsSnapshot = queue.map { it.songId }.toHashSet()
+        val aliasesSnapshot = artistAliases
+
+        autoplayJob = viewModelScope.launch {
+            val library = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val cached = LibraryCacheStore(appContext).read()
+                if (cached.isNotEmpty()) cached
+                else runCatching { MediaStoreAudioRepository(appContext).loadSongs() }.getOrDefault(emptyList())
+            }
+            if (library.isEmpty()) return@launch
+            if (!_uiState.value.smartAutoplayEnabled || player.repeatMode != Player.REPEAT_MODE_OFF) return@launch
+
+            val seedSong = seedSongId?.let { id -> library.firstOrNull { it.id == id } }
+                ?: Song(
+                    id = seedSongId ?: -1L,
+                    title = seedTitle,
+                    artist = seedArtist,
+                    album = seedAlbum,
+                    albumId = seedAlbumId,
+                    genre = seedGenre,
+                    durationMs = seedDurationMs,
+                    durationLabel = DurationFormat.label(seedDurationMs),
+                    dateAddedSec = 0L,
+                    folderName = "",
+                    folderPath = "",
+                    searchBlob = "",
+                    titleSort = "",
+                    artistSort = ""
+                )
+
+            val similar = SmartAutoplayEngine.selectNextSimilarSongs(
+                seedSong = seedSong,
+                library = library,
+                recentSongIds = recentSnapshot,
+                alreadyInQueueIds = queueIdsSnapshot,
+                remainingExpansionBudget = remainingBudget,
+                artistAliases = aliasesSnapshot
+            )
+            if (similar.isEmpty()) return@launch
+
+            val nextIndex = player.mediaItemCount
+            player.addMediaItems(similar.map(::toMediaItem))
+            player.seekTo(nextIndex, 0L)
+            player.prepare()
+            player.play()
+            autoplayExpandedCount += similar.size
+            queue = buildQueueFromPlayer(player)
+            _uiState.update {
+                it.copy(
+                    queue = queue,
+                    isAutoplayActiveInQueue = true
+                )
+            }
         }
     }
 

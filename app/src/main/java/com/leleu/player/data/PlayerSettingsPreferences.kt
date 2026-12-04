@@ -24,7 +24,8 @@ data class PlayerFeatureSettings(
     val autoEqEnabled: Boolean = false,
     val manualEqPreset: String = "Flat",
     val manualEqBands: String = "",
-    val volumeBoostPercent: Int = VolumeBoostMath.DEFAULT_PERCENT
+    val volumeBoostPercent: Int = VolumeBoostMath.DEFAULT_PERCENT,
+    val smartAutoplayEnabled: Boolean = false
 )
 
 class PlayerSettingsPreferences private constructor(private val context: Context) {
@@ -39,6 +40,7 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         val volumeBoost = VolumeBoostMath.clampPercent(
             prefs[KEY_VOLUME_BOOST_PERCENT] ?: VolumeBoostMath.DEFAULT_PERCENT
         )
+        val smartAutoplay = prefs[KEY_SMART_AUTOPLAY_ENABLED] ?: false
         PlayerFeatureSettings(
             crossfadeSeconds = crossfade,
             visualizerEnabled = visualizer,
@@ -46,7 +48,8 @@ class PlayerSettingsPreferences private constructor(private val context: Context
             autoEqEnabled = autoEq,
             manualEqPreset = manualPreset,
             manualEqBands = manualBands,
-            volumeBoostPercent = volumeBoost
+            volumeBoostPercent = volumeBoost,
+            smartAutoplayEnabled = smartAutoplay
         )
     }
 
@@ -94,6 +97,12 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         }
     }
 
+    suspend fun setSmartAutoplayEnabled(enabled: Boolean) {
+        context.playerSettingsDataStore.edit { prefs ->
+            prefs[KEY_SMART_AUTOPLAY_ENABLED] = enabled
+        }
+    }
+
     companion object {
         val CROSSFADE_OPTIONS = listOf(0, 2, 4, 6, 8)
         private val KEY_CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
@@ -103,6 +112,7 @@ class PlayerSettingsPreferences private constructor(private val context: Context
         private val KEY_MANUAL_EQ_PRESET = stringPreferencesKey("manual_eq_preset")
         private val KEY_MANUAL_EQ_BANDS = stringPreferencesKey("manual_eq_bands")
         private val KEY_VOLUME_BOOST_PERCENT = intPreferencesKey("volume_boost_percent")
+        private val KEY_SMART_AUTOPLAY_ENABLED = booleanPreferencesKey("smart_autoplay_enabled")
 
         @Volatile
         private var instance: PlayerSettingsPreferences? = null
