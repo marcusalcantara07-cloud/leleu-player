@@ -20,11 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.view.KeyEvent
+import android.util.Log
+import com.leleu.player.BuildConfig
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.core.locale.LocaleHelper
 import com.leleu.player.data.ThemeMode
 import com.leleu.player.data.ThemePreferences
 import com.leleu.player.data.ThemeSettings
+import com.leleu.player.domain.audio.PlayerVolumeController
+import com.leleu.player.domain.audio.VolumeKeyRouter
 
 class MainActivity : ComponentActivity() {
 
@@ -87,6 +92,55 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /**
+     * Teclas físicas de volume com o player aberto.
+     *
+     * A captura acontece aqui, no nível da Activity, e não mais no painel Compose:
+     * em aparelho de toque o painel nunca ganha foco, então `onPreviewKeyEvent` jamais
+     * era chamado e o evento caía no sistema (overlay de volume nativo).
+     *
+     * Regras:
+     * - player aberto + KEYCODE_VOLUME_UP/DOWN → [PlayerVolumeController.onVolumeKey] e
+     *   `return true` (evento consumido, sem overlay do sistema);
+     * - qualquer outra situação → `super.dispatchKeyEvent`, mantendo o comportamento padrão.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volumeController = PlayerVolumeController.get(this)
+        val intercept = VolumeKeyRouter.shouldIntercept(
+            playerOpen = volumeController.isPlayerOpen,
+            keyCode = event.keyCode,
+            action = event.action
+        )
+        if (intercept) {
+            val isIncrease = VolumeKeyRouter.isIncrease(event.keyCode)
+            volumeController.onVolumeKey(isIncrease)
+            if (BuildConfig.DEBUG) {
+                Log.d(
+                    VOLUME_KEY_LOG_TAG,
+                    "tecla capturada: ${if (isIncrease) "VOLUME_UP" else "VOLUME_DOWN"}" +
+                        " (keyCode=${event.keyCode}, action=${event.action}," +
+                        " repeat=${event.repeatCount}) → overlay do app"
+                )
+            }
+            return true
+        }
+        // Consome o ACTION_UP correspondente enquanto o player está aberto para evitar que
+        // OEMs exibam o overlay nativo na soltura da tecla.
+        if (volumeController.isPlayerOpen && VolumeKeyRouter.isVolumeKey(event.keyCode)) {
+            return true
+        }
+        if (BuildConfig.DEBUG && VolumeKeyRouter.isVolumeKey(event.keyCode) &&
+            event.action == VolumeKeyRouter.ACTION_DOWN
+        ) {
+            Log.d(
+                VOLUME_KEY_LOG_TAG,
+                "tecla ignorada pelo player (playerOpen=${volumeController.isPlayerOpen})" +
+                    " → overlay do sistema"
+            )
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) {
             openPlayerSignal++
@@ -107,5 +161,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.leleu.player.EXTRA_OPEN_PLAYER"
+
+        /** Filtro do logcat: `adb logcat | grep VolumeKey`. */
+        const val VOLUME_KEY_LOG_TAG = "VolumeKey"
     }
 }

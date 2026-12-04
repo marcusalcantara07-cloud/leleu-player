@@ -73,6 +73,7 @@ fun QueueSheet(
             )
         }
     ) {
+        ForwardVolumeKeysToActivity()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

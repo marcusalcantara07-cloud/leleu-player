@@ -88,6 +88,7 @@ fun VolumeBoostSheet(
             )
         }
     ) {
+        ForwardVolumeKeysToActivity()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -55,6 +55,27 @@ class PlayerVolumeController private constructor(context: Context) {
     private val _overlayState = MutableStateFlow(VolumeOverlayState())
     val overlayState: StateFlow<VolumeOverlayState> = _overlayState.asStateFlow()
 
+    /**
+     * Flag leve e reativa da tela cheia do player.
+     *
+     * É lida de forma síncrona em `MainActivity.dispatchKeyEvent` (sem coroutine e sem I/O):
+     * o toque em uma tecla física precisa ser decidido no mesmo frame. Também é exposta como
+     * [StateFlow] para quem quiser observar.
+     */
+    @Volatile
+    var isPlayerOpen: Boolean = false
+        private set
+
+    private val _playerOpenState = MutableStateFlow(false)
+    val playerOpenState: StateFlow<Boolean> = _playerOpenState.asStateFlow()
+
+    /**
+     * Incrementa a cada tecla de volume processada pela Activity. A `PlayerScreen` observa
+     * este sinal para exibir o overlay compacto na mesma rota da tecla.
+     */
+    private val _keyEventSignal = MutableStateFlow(0L)
+    val keyEventSignal: StateFlow<Long> = _keyEventSignal.asStateFlow()
+
     private val boostListener: (Int, Boolean) -> Unit = { percent, supported ->
         _overlayState.value = _overlayState.value.copy(
             boostPercent = percent,
@@ -121,7 +142,17 @@ class PlayerVolumeController private constructor(context: Context) {
             VolumeKeyController.decrease(current)
         }
         applyTransition(transition)
+        _keyEventSignal.value += 1
         return true
+    }
+
+    /** Marca a tela cheia do player como aberta/fechada (chamado pela `PlayerScreen`). */
+    fun setPlayerOpen(open: Boolean) {
+        isPlayerOpen = open
+        _playerOpenState.value = open
+        if (!open) {
+            _overlayState.value = _overlayState.value.copy(isVisible = false)
+        }
     }
 
     /**

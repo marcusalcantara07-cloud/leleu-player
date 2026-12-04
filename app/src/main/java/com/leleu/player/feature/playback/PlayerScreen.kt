@@ -2,7 +2,6 @@ package com.leleu.player.feature.playback
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -24,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -71,8 +69,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,10 +76,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -171,6 +163,25 @@ fun PlayerScreen(
         onDispose { volumeController.stopObserving() }
     }
 
+    // A Activity consulta esta flag em dispatchKeyEvent para decidir se a tecla de volume
+    // pertence ao player. Vale também com a fila/boost abertos (sheets ficam por cima).
+    DisposableEffect(volumeController) {
+        volumeController.setPlayerOpen(true)
+        onDispose { volumeController.setPlayerOpen(false) }
+    }
+
+    // Cada tecla capturada pela Activity reabre o overlay compacto (mesma rota da tecla).
+    LaunchedEffect(volumeController) {
+        var skipInitial = true
+        volumeController.keyEventSignal.collect {
+            if (skipInitial) {
+                skipInitial = false
+                return@collect
+            }
+            volumeController.showOverlay()
+        }
+    }
+
     LaunchedEffect(state.audioSessionId) {
         if (state.audioSessionId > 0) {
             volumeController.attachSession(state.audioSessionId)
@@ -189,13 +200,6 @@ fun PlayerScreen(
     val swipeDragState = remember { PlayerSwipeDragState() }
     val activeOffsetY = externalOffsetY ?: swipeDragState.offsetY
     val dismissVelocityThresholdPx = with(density) { 1200.dp.toPx() }
-
-    val playerFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        // Garante que as teclas de volume caiam no onPreviewKeyEvent do painel do player.
-        runCatching { playerFocusRequester.requestFocus() }
-    }
 
     LaunchedEffect(state.currentSongId) {
         isDragging = false
@@ -328,17 +332,8 @@ fun PlayerScreen(
                 .graphicsLayer {
                     translationY = activeOffsetY.value.coerceAtLeast(0f)
                 }
-                // Teclas físicas de volume: interceptadas apenas aqui, com o player aberto.
-                .focusable()
-                .focusRequester(playerFocusRequester)
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key.keyCode.toInt()) {
-                        KeyEvent.KEYCODE_VOLUME_UP -> volumeController.onVolumeKey(isIncrease = true)
-                        KeyEvent.KEYCODE_VOLUME_DOWN -> volumeController.onVolumeKey(isIncrease = false)
-                        else -> false
-                    }
-                }
+                // Teclas físicas de volume NÃO são capturadas aqui: em aparelho de toque o
+                // painel não ganha foco. A captura vive em MainActivity.dispatchKeyEvent.
                 .then(
                     if (canSwipeDismiss) {
                         Modifier

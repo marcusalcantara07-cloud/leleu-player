@@ -62,6 +62,7 @@ fun SpeedSheet(
             )
         }
     ) {
+        ForwardVolumeKeysToActivity()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
