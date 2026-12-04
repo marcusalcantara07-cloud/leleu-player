@@ -38,6 +38,8 @@ import com.leleu.player.data.PlayCountStore
 import com.leleu.player.data.PlayerSettingsPreferences
 import com.leleu.player.data.cover.CoverRepository
 import com.leleu.player.data.cover.CoverSize
+import com.leleu.player.domain.model.ListeningEvent
+import com.leleu.player.domain.model.TrackSnapshot
 import com.leleu.player.playback.visualizer.AudioVisualizerBridge
 import com.leleu.player.playback.visualizer.VisualizerAudioProcessor
 import com.leleu.player.widget.LeleuWidgetProvider
@@ -295,8 +297,11 @@ class PlaybackService : MediaSessionService() {
             onCounted = { songId -> playCounts.increment(songId) },
             onEventRecorded = { event ->
                 if (historyEnabled) {
+                    // Snapshot lido no momento do evento, direto da MediaItem atual: o recap
+                    // continua exibindo a faixa mesmo se o arquivo for apagado depois.
+                    val snapshotted = event.withSnapshotFrom(activePlayer.currentMediaItem)
                     scope.launch(Dispatchers.IO) {
-                        historyStore.recordEvent(event)
+                        historyStore.recordEvent(snapshotted)
                     }
                 }
             },
@@ -650,6 +655,50 @@ internal fun shouldApplyShuffleOrder(
     )
     return nextAfterLast == C.INDEX_UNSET
 }
+
+/**
+ * Extrai o snapshot dos metadados de uma [MediaItem] do Media3.
+ *
+ * Lido da própria `MediaItem` (e não da biblioteca) para funcionar mesmo quando a faixa
+ * é removida do aparelho entre a reprodução e a gravação do evento.
+ */
+internal fun MediaItem.toTrackSnapshot(playedAtMs: Long): TrackSnapshot {
+    val meta = mediaMetadata
+    val albumId = meta.extras?.getLong(EXTRA_PLAYLIST_ALBUM_ID, 0L) ?: 0L
+    return TrackSnapshot(
+        songId = mediaId.toLongOrNull() ?: 0L,
+        title = meta.title?.toString().orEmpty(),
+        artist = meta.artist?.toString().orEmpty(),
+        album = meta.albumTitle?.toString().orEmpty(),
+        genre = meta.genre?.toString().orEmpty(),
+        durationMs = meta.durationMs?.coerceAtLeast(0L) ?: 0L,
+        albumId = albumId,
+        playedAtMs = playedAtMs
+    )
+}
+
+/**
+ * Devolve o evento com o snapshot preenchido a partir da faixa atual do player.
+ * Quando a faixa mudou (evento finalizado já na troca) mantém o snapshot já existente.
+ */
+internal fun ListeningEvent.withSnapshotFrom(mediaItem: MediaItem?): ListeningEvent {
+    if (mediaItem == null) return this
+    if (mediaItem.mediaId.toLongOrNull() != songId) return this
+    val snapshot = mediaItem.toTrackSnapshot(playedAtMs = timestampMs)
+    if (!snapshot.hasMetadata) return this
+    return copy(
+        title = snapshot.title.ifBlank { title },
+        artist = snapshot.artist.ifBlank { artist },
+        album = snapshot.album.ifBlank { album },
+        genre = snapshot.genre.ifBlank { genre },
+        trackDurationMs = if (snapshot.durationMs > 0L) snapshot.durationMs else trackDurationMs,
+        snapshot = snapshot.copy(
+            durationMs = if (snapshot.durationMs > 0L) snapshot.durationMs else trackDurationMs
+        )
+    )
+}
+
+private const val EXTRA_PLAYLIST_ALBUM_ID = "com.leleu.player.ALBUM_ID"
 
 /**
  * Carregador de capas para a notificação do Media3 usando o [CoverRepository] por `songId`,

@@ -1,6 +1,7 @@
 package com.leleu.player.domain.recap
 
 import com.leleu.player.domain.model.ListeningEvent
+import com.leleu.player.domain.model.TrackSnapshot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -19,7 +20,12 @@ data class SongStatItem(
     val album: String,
     val playCount: Int,
     val totalPlayedMs: Long,
-    val fraction: Float // 0f..1f para a barra proporcional relativa ao #1
+    val fraction: Float, // 0f..1f para a barra proporcional relativa ao #1
+    /**
+     * `false` quando o arquivo não existe mais na biblioteca. O item continua listado
+     * com os metadados do snapshot; só a capa cai no placeholder.
+     */
+    val isAvailable: Boolean = true
 )
 
 data class ArtistStatItem(
@@ -47,6 +53,36 @@ data class MusicRecap(
     val availableMonths: List<Pair<Int, Int>> = emptyList(), // Pair(ano, mês 1..12)
     val availableYears: List<Int> = emptyList()
 )
+
+/**
+ * Snapshot efetivo do evento: o do banco quando existir; senão, um derivado das colunas
+ * originais (eventos criados antes da migração v2 ou em testes).
+ */
+fun ListeningEvent.resolveSnapshot(): TrackSnapshot {
+    val snap = snapshot
+    val hasSnapshotData = snap.hasMetadata || snap.durationMs > 0L || snap.playedAtMs > 0L
+    return if (hasSnapshotData) {
+        snap.copy(
+            title = snap.title.ifBlank { title },
+            artist = snap.artist.ifBlank { artist },
+            album = snap.album.ifBlank { album },
+            genre = snap.genre.ifBlank { genre },
+            durationMs = if (snap.durationMs > 0L) snap.durationMs else trackDurationMs,
+            playedAtMs = if (snap.playedAtMs > 0L) snap.playedAtMs else timestampMs
+        )
+    } else {
+        TrackSnapshot(
+            songId = songId,
+            title = title,
+            artist = artist,
+            album = album,
+            genre = genre,
+            durationMs = trackDurationMs,
+            albumId = 0L,
+            playedAtMs = timestampMs
+        )
+    }
+}
 
 /**
  * Calculador e agregador das Memórias Musicais (Recap local e privado).
@@ -159,15 +195,16 @@ object MusicRecapCalculator {
         val totalMinutes = totalPlayedMs / 60_000L
         val totalTracks = filtered.size
 
-        // Agrupamento por música
+        // Agrupamento por música — sempre pelo snapshot gravado no momento da reprodução,
+        // para que faixas apagadas do aparelho continuem nas listas top.
         val songsGrouped = filtered.groupBy { it.songId }
             .map { (songId, songEvents) ->
-                val first = songEvents.first()
+                val snapshot = songEvents.first().resolveSnapshot()
                 SongStatItem(
                     songId = songId,
-                    title = first.title,
-                    artist = first.artist,
-                    album = first.album,
+                    title = snapshot.title,
+                    artist = snapshot.artist,
+                    album = snapshot.album,
                     playCount = songEvents.size,
                     totalPlayedMs = songEvents.sumOf { it.playedDurationMs },
                     fraction = 1f
@@ -184,15 +221,19 @@ object MusicRecapCalculator {
         }
         val topFeatured = topSongs.firstOrNull()
 
-        // Agrupamento por artista
+        // Agrupamento por artista (também a partir do snapshot)
         val artistsGrouped = filtered
-            .filter { it.artist.isNotBlank() && it.artist != "Desconhecido" }
-            .groupBy { it.artist }
-            .map { (artist, artistEvents) ->
+            .map { it.resolveSnapshot().artist }
+            .filter { it.isNotBlank() && it != "Desconhecido" }
+            .groupingBy { it }
+            .eachCount()
+            .map { (artist, count) ->
                 ArtistStatItem(
                     artist = artist,
-                    playCount = artistEvents.size,
-                    totalPlayedMs = artistEvents.sumOf { it.playedDurationMs },
+                    playCount = count,
+                    totalPlayedMs = filtered
+                        .filter { it.resolveSnapshot().artist == artist }
+                        .sumOf { it.playedDurationMs },
                     fraction = 1f
                 )
             }

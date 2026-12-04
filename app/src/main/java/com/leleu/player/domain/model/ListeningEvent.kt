@@ -18,6 +18,9 @@ import androidx.compose.runtime.Immutable
  * @param trackDurationMs Duração total da música.
  * @param wasSkipped Se o usuário pulou a faixa antes de 25% da duração.
  * @param completed Se o usuário ouviu >= 60% da faixa ou >= 30 segundos.
+ * @param snapshot Snapshot imutável dos metadados capturado no momento da reprodução.
+ *   É a fonte de verdade do recap: músicas apagadas do aparelho continuam aparecendo
+ *   nas listas top com título/artista, mesmo sem o arquivo.
  */
 @Immutable
 data class ListeningEvent(
@@ -32,5 +35,15 @@ data class ListeningEvent(
     val playedDurationMs: Long,
     val trackDurationMs: Long,
     val wasSkipped: Boolean,
-    val completed: Boolean
+    val completed: Boolean,
+    val snapshot: TrackSnapshot = TrackSnapshot(
+        songId = songId,
+        title = title,
+        artist = artist,
+        album = album,
+        genre = genre,
+        durationMs = trackDurationMs,
+        albumId = 0L,
+        playedAtMs = timestampMs
+    )
 )

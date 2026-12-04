@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,16 +61,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leleu.player.BuildConfig
+import com.leleu.player.R
+import com.leleu.player.core.design.component.CoverImage
+import com.leleu.player.data.cover.CoverSize
 import com.leleu.player.core.design.theme.LeleuEasing
 import com.leleu.player.core.design.theme.LeleuMotionDurations
 import com.leleu.player.core.design.theme.LeleuTheme
 import com.leleu.player.data.history.ListeningHistoryStore
+import com.leleu.player.data.history.RecapLibraryAvailability
 import com.leleu.player.domain.model.ListeningEvent
 import com.leleu.player.domain.recap.MusicRecap
 import com.leleu.player.domain.recap.MusicRecapCalculator
@@ -93,11 +99,19 @@ fun MemoriesScreen(
     val historyStore = remember { ListeningHistoryStore.get(context) }
 
     var events by remember { mutableStateOf<List<ListeningEvent>?>(null) }
+    var availableSongIds by remember { mutableStateOf<Set<Long>?>(null) }
     var consentAccepted by rememberSaveable { mutableStateOf(false) }
     var currentSlide by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        events = historyStore.getAllEvents()
+        val loaded = historyStore.getAllEvents()
+        events = loaded
+        // Faixas apagadas do aparelho continuam no recap (snapshot); aqui só descobrimos
+        // quais ainda existem para decidir capa vs placeholder.
+        availableSongIds = RecapLibraryAvailability.existingSongIds(
+            context = context,
+            songIds = loaded.map { it.songId }
+        )
     }
 
     val loadedEvents = events
@@ -113,13 +127,16 @@ fun MemoriesScreen(
         return
     }
 
-    val recap = remember(loadedEvents, currentDate) {
-        MusicRecapCalculator.calculate(
+    val recap = remember(loadedEvents, currentDate, availableSongIds) {
+        val calculated = MusicRecapCalculator.calculate(
             events = loadedEvents,
             period = RecapPeriod(isYearly = true, year = RECAP_YEAR),
             currentDate = currentDate,
             ignoreReleaseGate = BuildConfig.FORCE_MEMORIES_UNLOCKED
         )
+        availableSongIds?.let { ids ->
+            RecapLibraryAvailability.markAvailability(calculated, ids)
+        } ?: calculated
     }
 
     Column(
@@ -527,23 +544,40 @@ private fun StoryTopSongsSlide(recap: MusicRecap) {
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Capa salva no snapshot quando o arquivo existe; placeholder quando a
+                        // música foi apagada do aparelho (o item continua listado).
+                        CoverImage(
+                            albumId = 0L,
+                            songId = song.songId,
+                            size = CoverSize.THUMB,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .alpha(if (song.isAvailable) 1f else 0.55f)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = "#${idx + 1}",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (idx == 0) Color(0xFFFF6B5B) else Color(0xFFFF8A9E),
-                            modifier = Modifier.width(38.dp)
+                            modifier = Modifier.width(34.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = song.title,
+                                text = song.title.ifBlank { stringResource(R.string.player_empty_title) },
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (song.artist.isNotBlank()) {
+                            val subtitle = when {
+                                song.artist.isNotBlank() -> song.artist
+                                !song.isAvailable -> stringResource(R.string.memories_song_unavailable)
+                                else -> ""
+                            }
+                            if (subtitle.isNotBlank()) {
                                 Text(
-                                    text = song.artist,
+                                    text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White.copy(alpha = 0.7f),
                                     maxLines = 1,
