@@ -52,6 +52,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -454,28 +456,40 @@ private fun QueueRow(
             )
         }
         if (showHandle) {
-            Spacer(Modifier.width(6.dp))
-            // Alça de arraste (≡): só ela inicia o reorder; o toque na linha continua
-            // pulando para a faixa.
+            Spacer(Modifier.width(4.dp))
+            val handleDescription = stringResource(R.string.player_queue_reorder_handle)
+            // Alça de arraste (≡) estilo Lark: área de toque mínima 48x48dp e barras mais largas/espessas.
             Box(
                 modifier = Modifier
-                    .size(width = 32.dp, height = 42.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .draggable(
                         state = rememberDraggableState { delta -> onDrag(delta) },
                         orientation = Orientation.Vertical,
                         startDragImmediately = true,
                         onDragStarted = { onDragStart() },
                         onDragStopped = { onDragStop() }
-                    ),
+                    )
+                    .semantics {
+                        contentDescription = handleDescription
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = LeleuIcons.DragHandle,
-                    contentDescription = stringResource(R.string.player_queue_reorder_handle),
-                    tint = if (isDragging) colors.accent else colors.textMuted,
-                    modifier = Modifier.size(20.dp)
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val barColor = if (isDragging) colors.accent else colors.textMuted
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(2.6.dp)
+                                .clip(CircleShape)
+                                .background(barColor)
+                        )
+                    }
+                }
             }
         }
     }

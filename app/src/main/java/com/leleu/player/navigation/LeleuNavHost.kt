@@ -1,23 +1,42 @@
 package com.leleu.player.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -35,8 +56,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -169,58 +192,23 @@ fun LeleuNavHost(
             }
         }
 
-        NavigationSuiteScaffold(
-            layoutType = layoutType,
-            containerColor = Color.Transparent,
-            contentColor = colors.textPrimary,
-            navigationSuiteColors = suiteColors,
-            navigationSuiteItems = {
-                item(
-                    selected = currentRoute == LeleuDestinations.Library,
-                    onClick = { navigateToTopLevel(LeleuDestinations.Library) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentRoute == LeleuDestinations.Library) {
-                                LeleuIcons.LibraryMusicFilled
-                            } else {
-                                LeleuIcons.LibraryMusic
-                            },
-                            contentDescription = stringResource(R.string.nav_library)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.nav_library)) }
-                )
-                item(
-                    selected = currentRoute == LeleuDestinations.Settings,
-                    onClick = { navigateToTopLevel(LeleuDestinations.Settings) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentRoute == LeleuDestinations.Settings) {
-                                LeleuIcons.SettingsFilled
-                            } else {
-                                LeleuIcons.Settings
-                            },
-                            contentDescription = stringResource(R.string.nav_settings)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.nav_settings)) }
-                )
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val currentY = sheetOffsetY.value.coerceIn(0f, viewportHeightPx)
-                    val openFraction = (1f - currentY / viewportHeightPx).coerceIn(0f, 1f)
-                    val scale = 1f - 0.08f * openFraction
-                    scaleX = scale
-                    scaleY = scale
-                    shape = backgroundShape
-                    clip = openFraction > 0.001f
-                }
-        ) {
+        val containerModifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val currentY = sheetOffsetY.value.coerceIn(0f, viewportHeightPx)
+                val openFraction = (1f - currentY / viewportHeightPx).coerceIn(0f, 1f)
+                val scale = 1f - 0.08f * openFraction
+                scaleX = scale
+                scaleY = scale
+                shape = backgroundShape
+                clip = openFraction > 0.001f
+            }
+
+        val navHostContent: @Composable (Modifier) -> Unit = { hostModifier ->
             NavHost(
                 navController = navController,
                 startDestination = LeleuDestinations.Library,
+                modifier = hostModifier,
                 enterTransition = {
                     fadeIn(tween(200, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 12 }
@@ -272,6 +260,72 @@ fun LeleuNavHost(
             }
         }
 
+        if (layoutType == NavigationSuiteType.NavigationBar) {
+            val showBottomBar = currentRoute == LeleuDestinations.Library ||
+                currentRoute == LeleuDestinations.Settings
+            Scaffold(
+                modifier = containerModifier,
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0),
+                bottomBar = {
+                    if (showBottomBar) {
+                        FloatingBottomNavBar(
+                            currentRoute = currentRoute,
+                            onNavigate = navigateToTopLevel
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                navHostContent(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
+        } else {
+            NavigationSuiteScaffold(
+                layoutType = layoutType,
+                containerColor = Color.Transparent,
+                contentColor = colors.textPrimary,
+                navigationSuiteColors = suiteColors,
+                navigationSuiteItems = {
+                    item(
+                        selected = currentRoute == LeleuDestinations.Library,
+                        onClick = { navigateToTopLevel(LeleuDestinations.Library) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentRoute == LeleuDestinations.Library) {
+                                    LeleuIcons.LibraryMusicFilled
+                                } else {
+                                    LeleuIcons.LibraryMusic
+                                },
+                                contentDescription = stringResource(R.string.nav_library)
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_library)) }
+                    )
+                    item(
+                        selected = currentRoute == LeleuDestinations.Settings,
+                        onClick = { navigateToTopLevel(LeleuDestinations.Settings) },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentRoute == LeleuDestinations.Settings) {
+                                    LeleuIcons.SettingsFilled
+                                } else {
+                                    LeleuIcons.Settings
+                                },
+                                contentDescription = stringResource(R.string.nav_settings)
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_settings)) }
+                    )
+                },
+                modifier = containerModifier
+            ) {
+                navHostContent(Modifier.fillMaxSize())
+            }
+        }
+
         // Scrim de escurecimento proporcional ao progresso do player (0 -> 40%).
         if (isPlayerOpen) {
             Box(
@@ -296,5 +350,115 @@ fun LeleuNavHost(
                 viewportHeightPx = viewportHeightPx
             )
         }
+    }
+}
+
+@Composable
+private fun FloatingBottomNavBar(
+    currentRoute: String,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LeleuTheme.colors
+    val pillShape = RoundedCornerShape(32.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 36.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .graphicsLayer {
+                    shadowElevation = 14.dp.toPx()
+                    shape = pillShape
+                    clip = false
+                    ambientShadowColor = colors.backgroundDeep.copy(alpha = 0.55f)
+                    spotShadowColor = colors.backgroundDeep.copy(alpha = 0.55f)
+                }
+                .clip(pillShape)
+                .background(colors.surfaceGlass.copy(alpha = 0.88f))
+                .border(1.dp, colors.outline.copy(alpha = 0.52f), pillShape)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FloatingNavItem(
+                label = stringResource(R.string.nav_library),
+                selectedIcon = LeleuIcons.LibraryMusicFilled,
+                unselectedIcon = LeleuIcons.LibraryMusic,
+                selected = currentRoute == LeleuDestinations.Library,
+                onClick = { onNavigate(LeleuDestinations.Library) }
+            )
+            FloatingNavItem(
+                label = stringResource(R.string.nav_settings),
+                selectedIcon = LeleuIcons.SettingsFilled,
+                unselectedIcon = LeleuIcons.Settings,
+                selected = currentRoute == LeleuDestinations.Settings,
+                onClick = { onNavigate(LeleuDestinations.Settings) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingNavItem(
+    label: String,
+    selectedIcon: ImageVector,
+    unselectedIcon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = LeleuTheme.colors
+    val pillShape = RoundedCornerShape(24.dp)
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) colors.accent.copy(alpha = 0.16f) else Color.Transparent,
+        animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
+        label = "floatingNavBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) colors.accent else colors.textMuted,
+        animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
+        label = "floatingNavContent"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.03f else 1f,
+        animationSpec = tween(durationMillis = LeleuMotionDurations.Short, easing = LeleuEasing),
+        label = "floatingNavScale"
+    )
+
+    Row(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(pillShape)
+            .background(bgColor)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = if (selected) selectedIcon else unselectedIcon,
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = contentColor,
+            maxLines = 1
+        )
     }
 }
