@@ -13,3 +13,8 @@
 local.properties
 # Skills/ferramentas de design instaladas localmente (não versionar)
 /.opencode
+/_perf
+# APKs compilados localmente
+/versoes/*.apk
+*.apk
+*.aab

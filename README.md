@@ -4,21 +4,32 @@ Player de música local para Android, com identidade visual própria inspirada e
 interfaces escuras, anime e jogos. Sem anúncios, sem cadastro, sem servidores e
 sem acesso à internet: a reprodução acontece inteiramente no aparelho.
 
-## Estado atual — versão 0.3.0
+## Capturas de tela
+
+| Biblioteca | Player | Configurações |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/library.png" alt="Biblioteca" width="240" /> | <img src="docs/screenshots/player.png" alt="Player" width="240" /> | <img src="docs/screenshots/settings.png" alt="Configurações" width="240" /> |
+
+## Estado atual — versão 0.9.13 (`versionCode 24`)
 
 Biblioteca real lendo o MediaStore, com permissão de áudio tratada, capas
-incorporadas nos arquivos, busca, ordenação e estados vazios honestos.
+incorporadas nos arquivos, busca, ordenação, mesclagem de aliases de artistas e
+estados vazios honestos.
 
 **Reprodução real com Media3/ExoPlayer:** tocar em uma música inicia a
 reprodução, abre a tela do player e monta a fila com as músicas visíveis na
 biblioteca. Há play/pause, próxima, anterior, barra de progresso com seek, fila
-selecionável, notificação e controle na tela de bloqueio. O áudio continua em
-segundo plano, responde ao foco de áudio e pausa ao desconectar o fone.
+reordenável, crossfade, notificação e controle na tela de bloqueio. O áudio
+continua em segundo plano, responde ao foco de áudio e pausa ao desconectar o fone.
 
 **Acelerador:** `0,50x`, `0,75x`, `1,00x`, `1,25x`, `1,50x`, `1,75x`, `2,00x`.
 A escolha aparece no player e nas configurações, é aplicada na hora, fica salva
 no aparelho e é mantida ao trocar de música. O tom é preservado pelo
 processador Sonic do ExoPlayer.
+
+**Auto-EQ, Autoplay inteligente e Visualizador:** equalizador automático por
+faixa (Auto-EQ), continuação automática com músicas semelhantes ao fim da fila
+(Autoplay inteligente) e ondas reativas na tela do player durante a reprodução.
 
 **Contagem persistente:** uma música entra em "Mais tocadas" somente depois que
 metade da duração foi realmente ouvida. Pausa, buffering, seek e avanço manual
@@ -43,25 +54,16 @@ de 100%–300% continua disponível no toque longo do ícone de volume.
 ## Requisitos
 
 - Android Studio 2026.2.2 (ou compatível com AGP 9.5)
-- JDK 17+ para compilar (o projeto usa o JBR do Android Studio via
-  `org.gradle.java.home`, sem alterar o `JAVA_HOME` do Windows)
+- JDK 17+ para compilar
 - Android SDK Platform 37.0 + Build Tools 36.0.0
 
 ## Compilar e testar
 
 ```powershell
-cd "C:\Users\marcu\AndroidProjects\leleu player"
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
 APK gerado em `app\build\outputs\apk\debug\app-debug.apk`.
-Cópias para teste ficam em `versoes\`:
-
-| Versão | Arquivo | versionCode |
-|---|---|---|
-| 0.2.0 | `versoes\leleu-player-v0.2.0.apk` | 2 |
-| 0.3.0 | `versoes\leleu-player-v0.3.0.apk` | 3 |
-| 0.9.11 | `versoes\leleu-player-v0.9.11.apk` | 22 |
 
 ## Stack
 
